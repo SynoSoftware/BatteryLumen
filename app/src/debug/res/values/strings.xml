@@ -1,0 +1,10 @@
+<resources>
+    <string name="gauge_log_title">Gauge log</string>
+    <string name="gauge_log_start">Start gauge log</string>
+    <string name="gauge_log_stop">Stop gauge log</string>
+    <string name="gauge_log_share">Share gauge logs</string>
+    <plurals name="gauge_log_readings">
+        <item quantity="one">%1$d reading</item>
+        <item quantity="other">%1$d readings</item>
+    </plurals>
+</resources>
