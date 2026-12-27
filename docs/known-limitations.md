@@ -10,4 +10,6 @@ The capacity figure is the one the phone's fuel gauge reports. It is not a measu
 
 A range and a verdict need 3 useful sessions, and a trend needs 6 like ones over 60 days. Until then Health shows the capacity of the reading now, at a level of 50 percent or more. The limits that put a figure in doubt are provisional until the gauge test. Battery Lumen cannot stop charging unless the device or platform supports it.
 
+The charges are on this phone only. They are gone when the phone is lost or reset, or the app is uninstalled, and the app cannot read an exported file back. Android copies them only when the person moves directly from the old phone to a new one, and not on Android 8.
+
 The background recording, the alarm and the heat warnings with the app closed, and the export are compiled and unit-tested. They are not yet run on a phone.
