@@ -1,51 +1,53 @@
 package com.synosoftware.battery.ui
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.synosoftware.battery.R
+import com.synosoftware.battery.data.ChargeRecorder
 import com.synosoftware.battery.data.battery.BatteryMonitor
-import com.synosoftware.battery.data.formatDuration
-import com.synosoftware.battery.data.notification.ChargingNotificationManager
+import com.synosoftware.battery.data.battery.AppAccess
+import com.synosoftware.battery.data.export.DataExporter
+import com.synosoftware.battery.data.export.ExportFormat
 import com.synosoftware.battery.data.preferences.AppLanguage
 import com.synosoftware.battery.data.preferences.SettingsRepository
 import com.synosoftware.battery.data.preferences.TemperatureUnit
 import com.synosoftware.battery.data.preferences.ThemeMode
 import com.synosoftware.battery.data.preferences.UserPreferences
-import com.synosoftware.battery.data.session.ChargeSessionEntity
 import com.synosoftware.battery.data.session.ChargeSessionRepository
-import com.synosoftware.battery.data.session.toMetrics
-import com.synosoftware.battery.data.session.toUi
+import com.synosoftware.battery.domain.BatteryDecisionEngine
+import com.synosoftware.battery.domain.BatterySnapshot
+import com.synosoftware.battery.domain.CapacityEstimate
 import com.synosoftware.battery.domain.CapacityPoint
-import com.synosoftware.battery.domain.DataQuality
+import com.synosoftware.battery.domain.ChargeRateBucket
+import com.synosoftware.battery.domain.ChargeReading
+import com.synosoftware.battery.domain.ChargeSessionMetrics
+import com.synosoftware.battery.domain.MISSED_CHARGE_DAYS
+import com.synosoftware.battery.domain.assess
+import com.synosoftware.battery.domain.batteryHealth
 import com.synosoftware.battery.domain.buildCapacityPoints
 import com.synosoftware.battery.domain.buildChargeRateBuckets
 import com.synosoftware.battery.domain.estimateCapacity
-import com.synosoftware.battery.domain.BatteryDecisionEngine
-import com.synosoftware.battery.domain.BatterySnapshot
-import com.synosoftware.battery.domain.ChargeSessionMetrics
-import com.synosoftware.battery.domain.ConfidenceLevel
-import com.synosoftware.battery.domain.DeviceCapabilityMatrix
-import com.synosoftware.battery.domain.EvidenceGrade
-import com.synosoftware.battery.domain.SessionStatus
-import com.synosoftware.battery.domain.SessionAssessment
 import com.synosoftware.battery.ui.model.BatteryEvent
-import com.synosoftware.battery.ui.model.DailyChargingSummaryUi
-import com.synosoftware.battery.ui.model.HealthEvolutionUi
-import com.synosoftware.battery.ui.model.HealthTrendPointUi
 import com.synosoftware.battery.ui.model.BatteryUiState
-import com.synosoftware.battery.ui.model.MIN_USEFUL_SESSION_COUNT
-import com.synosoftware.battery.ui.toUi
-import com.synosoftware.battery.i18n.TR
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
+import com.synosoftware.battery.ui.model.ChargeDay
+import com.synosoftware.battery.ui.model.SessionRow
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -55,102 +57,96 @@ class BatteryViewModel(
     private val sessionRepository: ChargeSessionRepository,
     private val settingsRepository: SettingsRepository,
     private val decisionEngine: BatteryDecisionEngine,
-    private val notificationManager: ChargingNotificationManager,
+    private val recorder: ChargeRecorder,
+    private val exporter: DataExporter,
+    private val readAccess: () -> AppAccess,
 ) : ViewModel() {
     private val latestSnapshot = MutableStateFlow<BatterySnapshot?>(null)
-    private val preferencesState = settingsRepository.preferences.stateIn(
+    private val access = MutableStateFlow(readAccess())
+    private val userPreferences = settingsRepository.preferences.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
         UserPreferences(),
     )
-    val themeMode: StateFlow<ThemeMode> = preferencesState
-        .map { it.themeMode }
-        .stateIn(
-            viewModelScope,
-            SharingStarted.Eagerly,
-            ThemeMode.SYSTEM,
-        )
+
+    // Everything read from finished sessions. It is worked out when a session ends or the
+    // design capacity changes, off the main thread, and kept between battery readings.
+    private val sessionHistory = combine(
+        sessionRepository.observeFinishedSessions(),
+        userPreferences.map { it.designCapacityMah }.distinctUntilChanged(),
+    ) { finished, designCapacityMah -> summarize(finished, designCapacityMah) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, History())
+
+    private val activeSession = sessionRepository.observeActiveSession()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The running charge, or else the last one, with the readings kept for it. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val latestReadings = combine(activeSession, sessionHistory) { active, history ->
+        (active ?: history.days.firstOrNull()?.charges?.first()?.session)?.id
+    }
+        .distinctUntilChanged()
+        .flatMapLatest { sessionId -> sessionId?.let(::readings) ?: flowOf(emptyList()) }
+
     private val _events = MutableSharedFlow<BatteryEvent>(extraBufferCapacity = 1)
     val events = _events.asSharedFlow()
 
     val uiState: StateFlow<BatteryUiState> = combine(
-        preferencesState,
-        sessionRepository.observeSessions(),
+        userPreferences,
+        sessionHistory,
+        combine(activeSession, latestReadings, ::Pair),
         latestSnapshot,
-    ) { preferences, sessions, snapshot ->
-        val sessionViews = sessions.map { session ->
-            val metrics = session.toMetrics()
-            val assessment = decisionEngine.assessSession(metrics)
-            SessionView(
-                entity = session,
-                metrics = metrics,
-                assessment = assessment,
-                ui = session.toUi(assessment, preferences.temperatureUnit),
-            )
-        }
-        val activeView = sessionViews.firstOrNull { it.metrics.status == SessionStatus.ACTIVE }
-        val activeSession = activeView?.ui
-        val allMetrics = sessionViews.map { it.metrics }
-        val capacityPoints = buildCapacityPoints(allMetrics)
-        val capacityEstimate = estimateCapacity(capacityPoints, preferences.designCapacityMah)
-        val estimatedCapacityForRisk = capacityEstimate.estimatedCapacityMah?.toDouble()
-            ?: preferences.designCapacityMah?.toDouble()
-        val historicalBuckets = buildChargeRateBuckets(allMetrics)
-        val decision = snapshot?.let { current ->
-            val activeMetrics = activeView?.metrics
-            decisionEngine.analyze(
-                snapshot = current,
-                session = activeMetrics,
-                targetPercent = preferences.targetChargePercent,
-                estimatedCapacityMah = estimatedCapacityForRisk,
-                historicalBuckets = historicalBuckets,
-            )
-        }
-        val healthEvolution = buildHealthEvolution(capacityPoints)
-        val healthEstimate = capacityEstimate.toUi(preferences.designCapacityMah)
-        val dailySummary = buildDailySummary(sessionViews)
+        access,
+    ) { preferences, history, (active, latestReadings), snapshot, access ->
         BatteryUiState(
-            targetChargePercent = preferences.targetChargePercent,
-            designCapacityMah = preferences.designCapacityMah,
-            experimentalMetricsEnabled = preferences.experimentalMetricsEnabled,
-            temperatureUnit = preferences.temperatureUnit,
-            themeMode = preferences.themeMode,
-            language = preferences.language,
+            preferences = preferences,
             currentSnapshot = snapshot,
-            decision = decision,
-            activeSession = activeSession,
-            sessions = sessionViews.map { it.ui },
-            healthEstimate = healthEstimate,
-            healthEvolution = healthEvolution,
-            dailySummary = dailySummary,
-            capabilities = DeviceCapabilityMatrix.defaultCapabilities(),
+            decision = snapshot?.let {
+                decisionEngine.analyze(
+                    snapshot = it,
+                    session = active,
+                    targetPercent = preferences.targetChargePercent,
+                    estimatedCapacityMah = (history.capacity.estimatedCapacityMah ?: preferences.designCapacityMah)?.toDouble(),
+                    historicalBuckets = history.buckets,
+                )
+            },
+            activeSession = active?.let { SessionRow(it, assess(it, preferences.designCapacityMah)) },
+            finishedDays = history.days,
+            latestReadings = latestReadings,
+            today = LocalDate.now(),
+            health = batteryHealth(
+                snapshot = snapshot,
+                estimate = history.capacity,
+                designCapacityMah = preferences.designCapacityMah,
+                missedChargeCount = missedChargeCount(history.days, active),
+            ),
+            healthTrend = history.trend,
+            access = access,
         )
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
-        BatteryUiState(
-            capabilities = DeviceCapabilityMatrix.defaultCapabilities(),
-        ),
+        BatteryUiState(),
     )
 
     init {
         viewModelScope.launch {
             batteryMonitor.snapshots().collect { snapshot ->
                 latestSnapshot.value = snapshot
-                val preferences = preferencesState.value
-                val result = sessionRepository.recordSnapshot(snapshot, preferences.targetChargePercent)
-                if (result.targetCrossed) {
-                    val target = result.targetPercent ?: preferences.targetChargePercent
-                    notificationManager.notifyTargetReached(target, snapshot.levelPercent, preferences.language)
-                    _events.tryEmit(BatteryEvent.TargetReached(target))
+                val preferences = userPreferences.value
+                if (recorder.record(snapshot, preferences)) {
+                    _events.tryEmit(BatteryEvent.TargetReached(preferences.targetChargePercent))
                 }
             }
         }
     }
 
-    fun setTargetChargePercent(targetPercent: Int) {
+    fun readings(sessionId: Long): Flow<List<ChargeReading>> = sessionRepository.observeReadings(sessionId)
+
+    fun moveTarget(byPercent: Int) {
         viewModelScope.launch {
-            settingsRepository.setTargetChargePercent(targetPercent)
+            settingsRepository.moveTarget(byPercent)
         }
     }
 
@@ -178,9 +174,41 @@ class BatteryViewModel(
         }
     }
 
-    fun setExperimentalMetricsEnabled(enabled: Boolean) {
+    fun setRecordsInBackground(records: Boolean) {
         viewModelScope.launch {
-            settingsRepository.setExperimentalMetricsEnabled(enabled)
+            settingsRepository.setRecordsInBackground(records)
+        }
+    }
+
+    fun setWarnsAboutHeat(warns: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setWarnsAboutHeat(warns)
+        }
+    }
+
+    fun closeRecordingNote() {
+        viewModelScope.launch {
+            settingsRepository.setRecordingNoteRead()
+        }
+    }
+
+    /** Android tells no one when the person changes these settings, so each return to the app reads them. */
+    fun refreshAccess() {
+        access.value = readAccess()
+    }
+
+    fun export(format: ExportFormat, destination: Uri) {
+        viewModelScope.launch {
+            val saved = try {
+                exporter.write(format, destination, userPreferences.value)
+                true
+            } catch (failure: IOException) {
+                false
+            } catch (failure: IllegalStateException) {
+                // The document provider gave no stream to write to.
+                false
+            }
+            _events.tryEmit(BatteryEvent.Exported(saved))
         }
     }
 
@@ -190,96 +218,31 @@ class BatteryViewModel(
         }
     }
 
-    private fun buildHealthEvolution(points: List<CapacityPoint>): HealthEvolutionUi {
-        val ordered = points
-            .filter { it.quality == DataQuality.USEFUL }
-            .map {
-                HealthTrendPointUi(
-                    label = dateFormatter.format(Date(it.timestampMs)),
-                    estimatedCapacityMah = it.estimatedFullCapacityMah.toFloat(),
-                )
-            }
-            .takeLast(12)
-
-        return HealthEvolutionUi(points = ordered)
-    }
-
-    private fun buildDailySummary(
-        sessions: List<SessionView>,
-    ): DailyChargingSummaryUi {
-        val todayStartMs = startOfDayMs()
-        val todaySessions = sessions.filter { it.entity.lastSeenAtMs >= todayStartMs }
-        if (todaySessions.isEmpty()) {
-            return DailyChargingSummaryUi(
-                headline = TR(R.string.daily_summary_collecting),
-                detail = TR(R.string.daily_summary_waiting),
-                confidence = ConfidenceLevel.LOW,
-                evidenceGrade = EvidenceGrade.INFERRED,
-                sessionCount = 0,
-            )
-        }
-
-        // Mirrors the spec's summarizeDay(): hot+near-full time together is the strongest
-        // signal, then raw hot-while-charging time, then plain time-near-full as fallbacks.
-        val totalHotAbove85Sec = todaySessions.sumOf { it.metrics.timeHotAndAbove85Sec }
-        val totalAbove40Sec = todaySessions.sumOf { it.metrics.timeAbove40Sec }
-        val totalAbove90Sec = todaySessions.sumOf { it.metrics.timeAbove90Sec }
-        val totalAbove85Sec = todaySessions.sumOf { it.metrics.timeAbove85Sec }
-
-        val headline = when {
-            totalHotAbove85Sec >= 20 * 60L -> TR(R.string.daily_summary_risky)
-            totalAbove40Sec >= 30 * 60L -> TR(R.string.daily_summary_risky)
-            totalAbove90Sec >= 120 * 60L -> TR(R.string.daily_summary_normal)
-            totalAbove85Sec >= 240 * 60L -> TR(R.string.daily_summary_normal)
-            else -> TR(R.string.daily_summary_good)
-        }
-        val detail = when {
-            totalHotAbove85Sec >= 20 * 60L -> TR(R.string.daily_summary_issue_hot_above_85)
-            totalAbove40Sec >= 30 * 60L -> TR(R.string.daily_summary_issue_hot)
-            totalAbove90Sec >= 120 * 60L -> TR(R.string.daily_summary_above_90_issue, formatDuration(totalAbove90Sec * 1000L))
-            totalAbove85Sec >= 240 * 60L -> TR(R.string.daily_summary_above_85_issue, formatDuration(totalAbove85Sec * 1000L))
-            else -> TR(R.string.daily_summary_no_issue)
-        }
-        val advice = when {
-            totalHotAbove85Sec >= 20 * 60L -> TR(R.string.daily_summary_advice_hot_above_85)
-            totalAbove40Sec >= 30 * 60L -> TR(R.string.daily_summary_advice_hot)
-            totalAbove90Sec >= 120 * 60L -> TR(R.string.daily_summary_advice_above_90)
-            totalAbove85Sec >= 240 * 60L -> TR(R.string.daily_summary_advice_above_85)
-            else -> TR(R.string.daily_summary_advice_none)
-        }
-        val confidence = when {
-            todaySessions.size >= MIN_USEFUL_SESSION_COUNT -> ConfidenceLevel.HIGH
-            todaySessions.size >= 2 -> ConfidenceLevel.MEDIUM
-            else -> ConfidenceLevel.LOW
-        }
-
-        return DailyChargingSummaryUi(
-            headline = headline,
-            advice = advice,
-            detail = detail,
-            confidence = confidence,
-            evidenceGrade = EvidenceGrade.INFERRED,
-            sessionCount = todaySessions.size,
+    private fun summarize(finished: List<ChargeSessionMetrics>, designCapacityMah: Int?): History {
+        val points = buildCapacityPoints(finished, designCapacityMah)
+        return History(
+            days = finished.map { SessionRow(it, assess(it, designCapacityMah)) }
+                .groupBy { it.session.lastSeenAtMs.toLocalDate() }
+                .map { (date, charges) -> ChargeDay(date, charges) },
+            capacity = estimateCapacity(points),
+            trend = points,
+            buckets = buildChargeRateBuckets(finished),
         )
     }
 
-    private fun startOfDayMs(): Long {
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-        return calendar.timeInMillis
+    /** [finishedDays] is newest first, so the recent charges lead the list. */
+    private fun missedChargeCount(finishedDays: List<ChargeDay>, active: ChargeSessionMetrics?): Int {
+        val since = LocalDate.now().minusDays(MISSED_CHARGE_DAYS.toLong())
+        val finished = finishedDays.takeWhile { it.date >= since }.sumOf { it.missedChargeCount }
+        return finished + if (active?.followsMissedCharge == true) 1 else 0
     }
 
-    private data class SessionView(
-        val entity: ChargeSessionEntity,
-        val metrics: ChargeSessionMetrics,
-        val assessment: SessionAssessment,
-        val ui: com.synosoftware.battery.ui.model.BatterySessionUi,
+    private fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
+
+    private data class History(
+        val days: List<ChargeDay> = emptyList(),
+        val capacity: CapacityEstimate = CapacityEstimate(),
+        val trend: List<CapacityPoint> = emptyList(),
+        val buckets: List<ChargeRateBucket> = emptyList(),
     )
-
-    private companion object {
-        private val dateFormatter = SimpleDateFormat("MMM d", Locale.getDefault())
-    }
 }

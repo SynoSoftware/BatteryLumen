@@ -1,5 +1,8 @@
 package com.synosoftware.battery.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.*
@@ -9,12 +12,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text as AppText
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -22,21 +25,24 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.synosoftware.battery.BuildConfig
 import com.synosoftware.battery.R
+import com.synosoftware.battery.data.export.ExportFormat
 import com.synosoftware.battery.data.preferences.AppLanguage
 import com.synosoftware.battery.data.preferences.ThemeMode
-import com.synosoftware.battery.ui.components.IconBadge
+import com.synosoftware.battery.gaugelog.GaugeLogMenuItems
 import com.synosoftware.battery.ui.components.LucideIcon
 import com.synosoftware.battery.ui.model.BatteryEvent
 import com.synosoftware.battery.ui.model.BatteryTab
+import com.synosoftware.battery.ui.model.BatteryUiState
+import com.synosoftware.battery.ui.model.SettingsCard
+import com.synosoftware.battery.ui.screens.ChargeScreen
+import com.synosoftware.battery.ui.screens.ChargesScreen
 import com.synosoftware.battery.ui.screens.HealthScreen
 import com.synosoftware.battery.ui.screens.HowItWorksScreen
-import com.synosoftware.battery.ui.screens.LedgerScreen
 import com.synosoftware.battery.ui.screens.NowScreen
 import com.synosoftware.battery.ui.screens.SettingsScreen
-import com.synosoftware.battery.ui.theme.ChromeAlpha
-import com.synosoftware.battery.ui.theme.NavigationAlpha
-import com.synosoftware.battery.ui.theme.appBackdropColors
-import com.synosoftware.battery.ui.theme.appChromeColor
+import com.synosoftware.battery.ui.theme.NORMAL_C
+import com.synosoftware.battery.ui.theme.heatBackdrop
+import com.synosoftware.battery.i18n.Localized
 import com.synosoftware.battery.i18n.T
 import com.synosoftware.battery.i18n.withLanguage
 import kotlinx.coroutines.launch
@@ -45,32 +51,49 @@ import kotlinx.coroutines.launch
 @Composable
 fun BatteryAppRoot(
     viewModel: BatteryViewModel,
-    darkTheme: Boolean,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val preferences = state.preferences
     val baseContext = LocalContext.current
-    val localizedContext = remember(baseContext, state.language) { baseContext.withLanguage(state.language) }
+    val localizedContext = remember(baseContext, preferences.language) { baseContext.withLanguage(preferences.language) }
 
-    CompositionLocalProvider(
-        LocalContext provides localizedContext,
-        LocalConfiguration provides localizedContext.resources.configuration,
-    ) {
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshAccess()
+        onPauseOrDispose { }
+    }
+
+    Localized(localizedContext) {
         val navController = rememberNavController()
         val pagerState = rememberPagerState(pageCount = { BatteryTab.entries.size })
         val scope = rememberCoroutineScope()
         val snackbarHostState = remember { SnackbarHostState() }
         val context = LocalContext.current
         val mainRoute = "main"
-        val settingsRoute = "settings"
-        val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route ?: mainRoute
-        val isSettingsRoute = currentRoute == settingsRoute
-        val currentTab = BatteryTab.entries[pagerState.currentPage]
-        val titleRes = if (isSettingsRoute) R.string.settings_title else currentTab.titleRes
-        val headerIconRes = when {
-            isSettingsRoute -> R.drawable.lucide_settings
-            else -> currentTab.iconRes
+        val settingsRoute = "settings/{$SETTINGS_CARD}"
+        val openSettings = { card: SettingsCard ->
+            navController.navigate("settings/${card.name}") {
+                launchSingleTop = true
+            }
         }
+        val chargeRoute = "charge/{$CHARGE_ID}"
+        val openCharge = { sessionId: Long -> navController.navigate("charge/$sessionId") { launchSingleTop = true } }
+        val entry = navController.currentBackStackEntryAsState().value
+        val currentRoute = entry?.destination?.route ?: mainRoute
+        val currentTab = BatteryTab.entries[pagerState.currentPage]
+        val showTab = { tab: BatteryTab ->
+            scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+            Unit
+        }
+        // The charge a page shows gives the page its colour, and elsewhere the battery now does.
+        val shownCharge = entry?.takeIf { currentRoute == chargeRoute }?.arguments?.getString(CHARGE_ID)
+            ?.let { state.charge(it.toLong()) }
         var activeQuickSetting by rememberSaveable { mutableStateOf<QuickSetting?>(null) }
+        // One save dialog per format: the system dialog takes the file type when it is made.
+        val exportDialogs = ExportFormat.entries.associateWith { format ->
+            rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mimeType)) { destination ->
+                if (destination != null) viewModel.export(format, destination)
+            }
+        }
 
         LaunchedEffect(Unit) {
             viewModel.events.collect { event ->
@@ -78,18 +101,23 @@ fun BatteryAppRoot(
                     is BatteryEvent.TargetReached -> snackbarHostState.showSnackbar(
                         context.T(R.string.target_reached_snackbar, event.targetPercent),
                     )
+
+                    is BatteryEvent.Exported -> snackbarHostState.showSnackbar(
+                        context.T(if (event.saved) R.string.export_saved else R.string.export_failed),
+                    )
                 }
             }
         }
 
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        appBackdropColors(darkTheme),
-                    ),
-                ),
+            Modifier.heatBackdrop(
+                temperatureC = when {
+                    currentRoute == chargeRoute -> shownCharge?.session?.maxTemperatureC
+                    currentRoute == mainRoute && currentTab == BatteryTab.HEALTH -> NORMAL_C
+                    else -> state.currentSnapshot?.temperatureC
+                },
+                glows = currentRoute == mainRoute && (currentTab == BatteryTab.NOW || currentTab == BatteryTab.HEALTH),
+            ),
         ) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
@@ -97,35 +125,23 @@ fun BatteryAppRoot(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
                     AppTopBar(
-                        titleRes = titleRes,
-                        iconRes = headerIconRes,
-                        darkTheme = darkTheme,
-                        isSettingsRoute = isSettingsRoute,
-                        currentThemeMode = state.themeMode,
-                        currentTargetPercent = state.targetChargePercent,
-                        currentLanguage = state.language,
-                        onSettingsOpen = {
-                            navController.navigate(settingsRoute) {
-                                launchSingleTop = true
-                            }
+                        titleRes = when (currentRoute) {
+                            settingsRoute -> R.string.settings_title
+                            chargeRoute -> R.string.charge_title
+                            else -> currentTab.titleRes
                         },
-                        onSettingsClose = {
-                            navController.popBackStack()
-                        },
+                        onBack = { navController.popBackStack(); Unit }.takeIf { currentRoute != mainRoute },
+                        currentThemeMode = preferences.themeMode,
+                        currentLanguage = preferences.language,
+                        onSettingsOpen = { openSettings(SettingsCard.entries.first()) },
                         onSeedDemoData = viewModel::seedDebugSessions,
+                        onExport = { format -> exportDialogs.getValue(format).launch(format.fileName) },
                         onOpenQuickSetting = { setting -> activeQuickSetting = setting },
                     )
                 },
                 bottomBar = {
-                    if (!isSettingsRoute) {
-                        AppBottomBar(
-                            currentTab = currentTab,
-                            onNavigate = { tab ->
-                                scope.launch {
-                                    pagerState.animateScrollToPage(tab.ordinal)
-                                }
-                            },
-                        )
+                    if (currentRoute == mainRoute) {
+                        AppBottomBar(currentTab = currentTab, onNavigate = showTab)
                     }
                 },
             ) { padding ->
@@ -138,17 +154,38 @@ fun BatteryAppRoot(
                             state = state,
                             pagerState = pagerState,
                             contentPadding = padding,
-                            onTargetSelected = viewModel::setTargetChargePercent,
-                            onSeedDemoData = viewModel::seedDebugSessions,
+                            onAlarmMoved = viewModel::moveTarget,
+                            onAccessChanged = viewModel::refreshAccess,
+                            onRecordingNoteClosed = viewModel::closeRecordingNote,
+                            onOpenCharge = openCharge,
+                            onOpenHealth = { showTab(BatteryTab.HEALTH) },
+                            onOpenSettings = openSettings,
                         )
                     }
-                    composable(settingsRoute) {
+                    composable(chargeRoute) { entry ->
+                        val sessionId = checkNotNull(entry.arguments?.getString(CHARGE_ID)).toLong()
+                        val readings by remember(sessionId) { viewModel.readings(sessionId) }
+                            .collectAsStateWithLifecycle(initialValue = null)
+                        // After Android restored the page, the charges take a moment to load.
+                        state.charge(sessionId)?.let { charge ->
+                            ChargeScreen(
+                                charge = charge,
+                                readings = readings,
+                                today = state.today,
+                                unit = preferences.temperatureUnit,
+                                contentPadding = padding,
+                            )
+                        }
+                    }
+                    composable(settingsRoute) { entry ->
                         SettingsScreen(
                             state = state,
-                            onTargetSelected = viewModel::setTargetChargePercent,
+                            openAt = SettingsCard.valueOf(checkNotNull(entry.arguments?.getString(SETTINGS_CARD))),
+                            onAccessChanged = viewModel::refreshAccess,
+                            onWarnsAboutHeatChanged = viewModel::setWarnsAboutHeat,
+                            onRecordsInBackgroundChanged = viewModel::setRecordsInBackground,
                             onDesignCapacitySelected = viewModel::setDesignCapacityMah,
                             onTemperatureUnitSelected = viewModel::setTemperatureUnit,
-                            onExperimentalMetricsChanged = viewModel::setExperimentalMetricsEnabled,
                             onThemeModeSelected = viewModel::setThemeMode,
                             contentPadding = padding,
                         )
@@ -162,7 +199,7 @@ fun BatteryAppRoot(
                 title = T(R.string.settings_language_title),
                 options = AppLanguage.entries,
                 optionLabel = { T(languageNameRes(it)) },
-                isSelected = { it == state.language },
+                isSelected = { it == preferences.language },
                 onSelect = { language ->
                     viewModel.setLanguage(language)
                     activeQuickSetting = null
@@ -174,21 +211,9 @@ fun BatteryAppRoot(
                 title = T(R.string.settings_theme_title),
                 options = ThemeMode.entries,
                 optionLabel = { T(themeLabel(it)) },
-                isSelected = { it == state.themeMode },
+                isSelected = { it == preferences.themeMode },
                 onSelect = { mode ->
                     viewModel.setThemeMode(mode)
-                    activeQuickSetting = null
-                },
-                onDismiss = { activeQuickSetting = null },
-            )
-
-            QuickSetting.TARGET -> QuickSettingSheet(
-                title = T(R.string.settings_target_title),
-                options = QUICK_TARGET_OPTIONS,
-                optionLabel = { T(R.string.value_percent, it) },
-                isSelected = { it == state.targetChargePercent },
-                onSelect = { target ->
-                    viewModel.setTargetChargePercent(target)
                     activeQuickSetting = null
                 },
                 onDismiss = { activeQuickSetting = null },
@@ -199,22 +224,26 @@ fun BatteryAppRoot(
     }
 }
 
+private const val SETTINGS_CARD = "card"
+private const val CHARGE_ID = "id"
+
 private enum class QuickSetting {
     LANGUAGE,
     THEME,
-    TARGET,
 }
-
-private val QUICK_TARGET_OPTIONS = listOf(80, 85, 90, 100)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MainTabsPager(
-    state: com.synosoftware.battery.ui.model.BatteryUiState,
-    pagerState: androidx.compose.foundation.pager.PagerState,
-    contentPadding: androidx.compose.foundation.layout.PaddingValues,
-    onTargetSelected: (Int) -> Unit,
-    onSeedDemoData: () -> Unit,
+    state: BatteryUiState,
+    pagerState: PagerState,
+    contentPadding: PaddingValues,
+    onAlarmMoved: (byPercent: Int) -> Unit,
+    onAccessChanged: () -> Unit,
+    onRecordingNoteClosed: () -> Unit,
+    onOpenCharge: (sessionId: Long) -> Unit,
+    onOpenHealth: () -> Unit,
+    onOpenSettings: (SettingsCard) -> Unit,
 ) {
     HorizontalPager(
         state = pagerState,
@@ -223,18 +252,25 @@ private fun MainTabsPager(
         when (BatteryTab.entries[page]) {
             BatteryTab.NOW -> NowScreen(
                 state = state,
-                onTargetSelected = onTargetSelected,
+                onAlarmMoved = onAlarmMoved,
+                onAccessChanged = onAccessChanged,
+                onRecordingNoteClosed = onRecordingNoteClosed,
+                onOpenCharge = onOpenCharge,
+                onOpenHealth = onOpenHealth,
+                onOpenSettings = onOpenSettings,
                 contentPadding = contentPadding,
             )
 
             BatteryTab.HEALTH -> HealthScreen(
                 state = state,
-                onSeedDemoData = onSeedDemoData,
+                onOpenSettings = onOpenSettings,
                 contentPadding = contentPadding,
             )
 
-            BatteryTab.LEDGER -> LedgerScreen(
+            BatteryTab.CHARGES -> ChargesScreen(
                 state = state,
+                onOpenCharge = onOpenCharge,
+                onOpenRecordingSettings = { onOpenSettings(SettingsCard.BACKGROUND_RECORDING) },
                 contentPadding = contentPadding,
             )
 
@@ -248,125 +284,106 @@ private fun MainTabsPager(
 
 @Composable
 private fun AppTopBar(
-    titleRes: Int,
-    iconRes: Int,
-    darkTheme: Boolean,
-    isSettingsRoute: Boolean,
+    @StringRes titleRes: Int,
+    /** Null on the tabs, which lead back nowhere. */
+    onBack: (() -> Unit)?,
     currentThemeMode: ThemeMode,
-    currentTargetPercent: Int,
     currentLanguage: AppLanguage,
     onSettingsOpen: () -> Unit,
-    onSettingsClose: () -> Unit,
     onSeedDemoData: () -> Unit,
+    onExport: (ExportFormat) -> Unit,
     onOpenQuickSetting: (QuickSetting) -> Unit,
 ) {
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
-    Surface(
-        color = appChromeColor(darkTheme).copy(alpha = ChromeAlpha),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = if (onBack == null) 20.dp else 4.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(
-                    resId = iconRes,
-                    contentDescription = T(titleRes),
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                LucideIcon(
+                    resId = R.drawable.lucide_arrow_left,
+                    contentDescription = T(R.string.action_back),
+                    modifier = Modifier.size(24.dp),
                 )
-                Column(
-                    modifier = Modifier.padding(start = 12.dp),
-                ) {
-                    AppText(
-                        text = T(titleRes),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isSettingsRoute) {
-                    IconButton(
-                        onClick = onSettingsClose,
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        LucideIcon(
-                            resId = R.drawable.lucide_x,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                Box {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        LucideIcon(
-                            resId = R.drawable.lucide_more_vertical,
-                            contentDescription = T(R.string.menu_more),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        modifier = Modifier.widthIn(min = 240.dp),
-                    ) {
-                        AppMenuItem(
-                            label = T(R.string.settings_title),
-                            onClick = {
-                                menuExpanded = false
-                                if (!isSettingsRoute) {
-                                    onSettingsOpen()
-                                }
-                            },
-                        )
+        }
+        AppText(
+            text = T(titleRes),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Box {
+            IconButton(
+                onClick = { menuExpanded = true },
+            ) {
+                LucideIcon(
+                    resId = R.drawable.lucide_more_vertical,
+                    contentDescription = T(R.string.menu_more),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                modifier = Modifier.widthIn(min = 240.dp),
+            ) {
+                Localized(context) {
+                    AppMenuItem(
+                        label = T(R.string.settings_title),
+                        onClick = {
+                            menuExpanded = false
+                            onSettingsOpen()
+                        },
+                    )
+                    HorizontalDivider()
+                    MenuSectionHeader(text = T(R.string.settings_quick_settings_label))
+                    AppMenuValueItem(
+                        label = T(R.string.settings_language_title),
+                        value = T(languageNameRes(currentLanguage)),
+                        onClick = {
+                            menuExpanded = false
+                            onOpenQuickSetting(QuickSetting.LANGUAGE)
+                        },
+                    )
+                    AppMenuValueItem(
+                        label = T(R.string.settings_theme_title),
+                        value = T(themeLabel(currentThemeMode)),
+                        onClick = {
+                            menuExpanded = false
+                            onOpenQuickSetting(QuickSetting.THEME)
+                        },
+                    )
+                    HorizontalDivider()
+                    AppMenuItem(
+                        label = T(R.string.menu_export_csv),
+                        onClick = {
+                            menuExpanded = false
+                            onExport(ExportFormat.CSV)
+                        },
+                    )
+                    AppMenuItem(
+                        label = T(R.string.menu_export_json),
+                        onClick = {
+                            menuExpanded = false
+                            onExport(ExportFormat.JSON)
+                        },
+                    )
+                    if (BuildConfig.DEBUG) {
                         HorizontalDivider()
-                        MenuSectionHeader(text = T(R.string.settings_quick_settings_label))
-                        AppMenuValueItem(
-                            label = T(R.string.settings_language_title),
-                            value = T(languageNameRes(currentLanguage)),
+                        AppMenuItem(
+                            label = T(R.string.health_debug_seed_action),
                             onClick = {
                                 menuExpanded = false
-                                onOpenQuickSetting(QuickSetting.LANGUAGE)
+                                onSeedDemoData()
                             },
                         )
-                        AppMenuValueItem(
-                            label = T(R.string.settings_theme_title),
-                            value = T(themeLabel(currentThemeMode)),
-                            onClick = {
-                                menuExpanded = false
-                                onOpenQuickSetting(QuickSetting.THEME)
-                            },
-                        )
-                        AppMenuValueItem(
-                            label = T(R.string.settings_target_title),
-                            value = T(R.string.value_percent, currentTargetPercent),
-                            onClick = {
-                                menuExpanded = false
-                                onOpenQuickSetting(QuickSetting.TARGET)
-                            },
-                        )
-                        if (BuildConfig.DEBUG) {
-                            HorizontalDivider()
-                            AppMenuItem(
-                                label = T(R.string.health_debug_seed_action),
-                                onClick = {
-                                    menuExpanded = false
-                                    onSeedDemoData()
-                                },
-                            )
-                        }
+                        GaugeLogMenuItems(onDismiss = { menuExpanded = false })
                     }
                 }
             }
@@ -380,7 +397,7 @@ private fun AppBottomBar(
     onNavigate: (BatteryTab) -> Unit,
 ) {
     NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = NavigationAlpha),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
     ) {
         BatteryTab.entries.forEach { tab ->
@@ -428,18 +445,20 @@ private fun MenuSectionHeader(text: String) {
 }
 
 @Composable
-private fun AppMenuItem(
+internal fun AppMenuItem(
     label: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     DropdownMenuItem(
         text = { AppText(text = label) },
         onClick = onClick,
+        enabled = enabled,
     )
 }
 
 @Composable
-private fun AppMenuValueItem(
+internal fun AppMenuValueItem(
     label: String,
     value: String,
     onClick: () -> Unit,
@@ -476,29 +495,32 @@ private fun <T> QuickSettingSheet(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp),
-        ) {
-            AppText(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            AppText(
-                text = T(R.string.settings_quick_picker_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-            )
-            options.forEach { option ->
-                QuickSettingOptionRow(
-                    label = optionLabel(option),
-                    selected = isSelected(option),
-                    onClick = { onSelect(option) },
+        Localized(context) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 24.dp),
+            ) {
+                AppText(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
                 )
+                AppText(
+                    text = T(R.string.settings_quick_picker_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                )
+                options.forEach { option ->
+                    QuickSettingOptionRow(
+                        label = optionLabel(option),
+                        selected = isSelected(option),
+                        onClick = { onSelect(option) },
+                    )
+                }
             }
         }
     }
@@ -541,7 +563,8 @@ private fun languageNameRes(language: AppLanguage): Int {
     }
 }
 
-private fun themeLabel(mode: ThemeMode): Int {
+@StringRes
+internal fun themeLabel(mode: ThemeMode): Int {
     return when (mode) {
         ThemeMode.SYSTEM -> R.string.settings_theme_system
         ThemeMode.LIGHT -> R.string.settings_theme_light
