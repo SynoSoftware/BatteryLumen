@@ -1,9 +1,6 @@
 package com.synosoftware.battery.domain
 
-import com.synosoftware.battery.R
-import com.synosoftware.battery.i18n.TR
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,7 +18,7 @@ class BatteryDecisionEngineTest {
         val decision = engine.analyze(snapshot, null, 85)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
-        assertEquals(TR(R.string.decision_action_cool), decision.action)
+        assertEquals(DecisionAction.COOL_OR_UNPLUG, decision.action)
     }
 
     @Test
@@ -35,11 +32,12 @@ class BatteryDecisionEngineTest {
         val decision = engine.analyze(snapshot, null, 85)
 
         assertEquals(StressLevel.SEVERE_STRESS, decision.stress)
-        assertEquals(TR(R.string.decision_action_unplug_now), decision.action)
+        assertEquals(DecisionAction.UNPLUG_NOW, decision.action)
     }
 
     @Test
-    fun fullCoolChargingStaysHighStressAndSuggestsUnpluggingWhenNotNeeded() {
+    fun fullCoolChargingIsNormalStressUntilTimePasses() {
+        // Every full charge reaches 100%, so the level alone is normal stress at most.
         val snapshot = snapshot(
             levelPercent = 100,
             temperatureC = 31f,
@@ -48,8 +46,23 @@ class BatteryDecisionEngineTest {
 
         val decision = engine.analyze(snapshot, null, 85)
 
+        assertEquals(StressLevel.NORMAL, decision.stress)
+        assertEquals(DecisionAction.UNPLUG_IF_NOT_NEEDED, decision.action)
+    }
+
+    @Test
+    fun pausedChargeKeepsItsHeatStressAndHasNoTimeEstimate() {
+        val snapshot = snapshot(
+            levelPercent = 50,
+            temperatureC = 44f,
+            chargingState = ChargingState.PAUSED,
+        )
+
+        val decision = engine.analyze(snapshot, null, 85)
+
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
-        assertEquals(TR(R.string.decision_action_unplug_if_not_needed), decision.action)
+        assertEquals(DecisionAction.COOL_OR_UNPLUG, decision.action)
+        assertEquals(null, decision.timeToTargetMinutes)
     }
 
     @Test
@@ -63,81 +76,34 @@ class BatteryDecisionEngineTest {
         val decision = engine.analyze(snapshot, null, 85)
 
         assertTrue(decision.stress == StressLevel.GOOD || decision.stress == StressLevel.NORMAL)
-        assertEquals(TR(R.string.decision_action_continue), decision.action)
+        assertEquals(DecisionAction.CONTINUE, decision.action)
     }
 
     @Test
-    fun longTimeNearFullRaisesStress() {
+    fun longTimeNearFullNamesTheReason() {
+        val snapshot = snapshot(
+            levelPercent = 96,
+            temperatureC = 30f,
+            chargingState = ChargingState.CHARGING,
+        )
         val session = sessionMetrics(
-            startedAtMs = 1_000L,
-            lastSeenAtMs = 61 * 60_000L,
+            lastSeenAtMs = 120 * 60_000L,
             startLevelPercent = 50,
             currentLevelPercent = 96,
-            maxTemperatureC = 36f,
-            averageTemperatureC = 35f,
-            sampleCount = 6,
-            chargingSource = ChargingSource.AC,
-            chargingState = ChargingState.CHARGING,
-            status = SessionStatus.COMPLETED,
-            timeAbove85Sec = 35 * 60L,
-            timeAbove90Sec = 20 * 60L,
-            timeAbove95Sec = 65 * 60L,
+            status = SessionStatus.ACTIVE,
+            timeAbove90Sec = 65 * 60L,
         )
 
-        val assessment = engine.assessSession(session)
+        val decision = engine.analyze(snapshot, session, 85)
 
-        assertEquals(SessionQuality.USEFUL, assessment.quality)
-        assertEquals(StressLevel.HIGH_STRESS, assessment.chargeLevelStress)
-        assertEquals(StressLevel.HIGH_STRESS, assessment.combinedStress)
-    }
-
-    @Test
-    fun shortSessionIsStoredButMarkedWeak() {
-        val session = sessionMetrics(
-            startedAtMs = 1_000L,
-            lastSeenAtMs = 4 * 60_000L,
-            startLevelPercent = 40,
-            currentLevelPercent = 45,
-            maxTemperatureC = 33f,
-            averageTemperatureC = 32f,
-            sampleCount = 2,
-            chargingSource = ChargingSource.AC,
-            chargingState = ChargingState.CHARGING,
-            status = SessionStatus.COMPLETED,
-        )
-
-        val assessment = engine.assessSession(session)
-
-        assertEquals(SessionQuality.WEAK, assessment.quality)
-        assertTrue(!assessment.usefulForHealth)
-    }
-
-    @Test
-    fun largeStableSessionIsUseful() {
-        val session = sessionMetrics(
-            startedAtMs = 1_000L,
-            lastSeenAtMs = 46 * 60_000L,
-            startLevelPercent = 30,
-            currentLevelPercent = 70,
-            maxTemperatureC = 34f,
-            averageTemperatureC = 33f,
-            sampleCount = 6,
-            chargingSource = ChargingSource.AC,
-            chargingState = ChargingState.CHARGING,
-            status = SessionStatus.COMPLETED,
-        )
-
-        val assessment = engine.assessSession(session)
-
-        assertEquals(SessionQuality.USEFUL, assessment.quality)
-        assertTrue(assessment.usefulForHealth)
-        assertEquals(ConfidenceLevel.HIGH, assessment.confidence)
+        assertEquals(StressLevel.HIGH_STRESS, decision.stress)
+        assertEquals(DecisionReason.NEAR_FULL_LONG, decision.reason)
     }
 
     @Test
     fun hotChargingAtLowSocStaysHighStressNotSevere() {
-        // Regression test: 44C alone (without high SOC) must not be escalated all the way
-        // to SEVERE - the spec only allows that when temp>=43 AND soc>=90 happen together.
+        // 44C alone must not reach SEVERE: the spec allows that only when the battery is at
+        // 43C or more and at 90% or more together.
         val snapshot = snapshot(
             levelPercent = 20,
             temperatureC = 44f,
@@ -147,7 +113,7 @@ class BatteryDecisionEngineTest {
         val decision = engine.analyze(snapshot, null, 85)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
-        assertEquals(TR(R.string.decision_action_cool), decision.action)
+        assertEquals(DecisionAction.COOL_OR_UNPLUG, decision.action)
     }
 
     @Test
@@ -161,7 +127,7 @@ class BatteryDecisionEngineTest {
         val decision = engine.analyze(snapshot, null, 85)
 
         assertEquals(StressLevel.SEVERE_STRESS, decision.stress)
-        assertEquals(TR(R.string.decision_action_unplug_now), decision.action)
+        assertEquals(DecisionAction.UNPLUG_NOW, decision.action)
     }
 
     @Test
@@ -172,15 +138,9 @@ class BatteryDecisionEngineTest {
             chargingState = ChargingState.CHARGING,
         )
         val session = sessionMetrics(
-            startedAtMs = 1_000L,
             lastSeenAtMs = 700_000L,
             startLevelPercent = 50,
             currentLevelPercent = 50,
-            maxTemperatureC = 30f,
-            averageTemperatureC = 28f,
-            sampleCount = 6,
-            chargingSource = ChargingSource.AC,
-            chargingState = ChargingState.CHARGING,
             status = SessionStatus.ACTIVE,
             timeHotAndAbove85Sec = 700L,
         )
@@ -188,7 +148,7 @@ class BatteryDecisionEngineTest {
         val decision = engine.analyze(snapshot, session, 85)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
-        assertEquals(TR(R.string.decision_reason_hot_above_85_long), decision.reason)
+        assertEquals(DecisionReason.HOT_ABOVE_85_LONG, decision.reason)
     }
 
     @Test
@@ -199,15 +159,9 @@ class BatteryDecisionEngineTest {
             chargingState = ChargingState.CHARGING,
         )
         val session = sessionMetrics(
-            startedAtMs = 1_000L,
             lastSeenAtMs = 300_000L,
             startLevelPercent = 50,
             currentLevelPercent = 50,
-            maxTemperatureC = 30f,
-            averageTemperatureC = 28f,
-            sampleCount = 6,
-            chargingSource = ChargingSource.AC,
-            chargingState = ChargingState.CHARGING,
             status = SessionStatus.ACTIVE,
             timeVeryHotAndAbove90Sec = 200L,
         )
@@ -215,7 +169,24 @@ class BatteryDecisionEngineTest {
         val decision = engine.analyze(snapshot, session, 85)
 
         assertEquals(StressLevel.SEVERE_STRESS, decision.stress)
-        assertEquals(TR(R.string.decision_reason_very_hot_near_full_long), decision.reason)
+        assertEquals(DecisionReason.VERY_HOT_NEAR_FULL_LONG, decision.reason)
+    }
+
+    @Test
+    fun hotPhoneOnBatteryShouldCool() {
+        val decision = engine.analyze(snapshot(71, 42f, ChargingState.DISCHARGING, source = ChargingSource.NONE), null, 85)
+
+        assertEquals(StressLevel.HIGH_STRESS, decision.stress)
+        assertEquals(DecisionReason.HOT_ON_BATTERY, decision.reason)
+        assertEquals(DecisionAction.COOL, decision.action)
+    }
+
+    @Test
+    fun coolPhoneOnBatteryNeedsNothing() {
+        val decision = engine.analyze(snapshot(71, 28f, ChargingState.DISCHARGING, source = ChargingSource.NONE), null, 85)
+
+        assertEquals(StressLevel.GOOD, decision.stress)
+        assertEquals(DecisionAction.NONE, decision.action)
     }
 
     @Test
@@ -231,8 +202,8 @@ class BatteryDecisionEngineTest {
         val decision = engine.analyze(snapshot, null, 85, estimatedCapacityMah = 3_000.0)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
-        assertEquals(TR(R.string.decision_reason_cold_fast_charge, "5.0"), decision.reason)
-        assertEquals(TR(R.string.decision_action_slow_charge_cold), decision.action)
+        assertEquals(DecisionReason.COLD_FAST_CHARGE, decision.reason)
+        assertEquals(DecisionAction.SLOW_CHARGE_COLD, decision.action)
     }
 
     @Test
@@ -255,28 +226,28 @@ class BatteryDecisionEngineTest {
         val decision = engine.analyze(snapshot, null, 85, historicalBuckets = buckets)
 
         assertEquals(10, decision.timeToTargetMinutes)
-        assertEquals(ConfidenceLevel.MEDIUM, decision.timeToTargetConfidence)
     }
 
     @Test
-    fun incompleteSessionIsMarkedIncomplete() {
+    fun timeToTargetUsesTheSessionsOwnRateInTheCurrentBand() {
+        // 60% to 82% in 30 minutes, of which the 2% above 80% took 10 minutes: the 3% left
+        // to 85% go at the slow rate of that band, not at the session's average rate.
+        val snapshot = snapshot(
+            levelPercent = 82,
+            temperatureC = 32f,
+            chargingState = ChargingState.CHARGING,
+        )
         val session = sessionMetrics(
-            startedAtMs = 1_000L,
-            lastSeenAtMs = 8 * 60_000L,
-            startLevelPercent = 50,
-            currentLevelPercent = 54,
-            maxTemperatureC = 34f,
-            averageTemperatureC = 33f,
-            sampleCount = 2,
-            chargingSource = ChargingSource.AC,
-            chargingState = ChargingState.DISCHARGING,
-            status = SessionStatus.INCOMPLETE,
+            lastSeenAtMs = 30 * 60_000L,
+            startLevelPercent = 60,
+            currentLevelPercent = 82,
+            status = SessionStatus.ACTIVE,
+            timeAbove80Sec = 10 * 60L,
         )
 
-        val assessment = engine.assessSession(session)
+        val decision = engine.analyze(snapshot, session, 85)
 
-        assertEquals(SessionQuality.INCOMPLETE, assessment.quality)
-        assertNotNull(assessment.reason)
+        assertEquals(15, decision.timeToTargetMinutes)
     }
 
     private fun snapshot(
@@ -285,69 +256,44 @@ class BatteryDecisionEngineTest {
         chargingState: ChargingState,
         currentUa: Int? = null,
         chargeCounterUah: Int? = null,
+        source: ChargingSource = ChargingSource.AC,
     ): BatterySnapshot {
         return BatterySnapshot(
             timestampMs = 1_000L,
             levelPercent = levelPercent,
-            scale = 100,
             temperatureC = temperatureC,
             voltageMv = null,
             currentUa = currentUa,
-            averageCurrentUa = currentUa,
             chargeCounterUah = chargeCounterUah,
-            chargingSource = ChargingSource.AC,
+            chargingSource = source,
             chargingState = chargingState,
-            healthLabel = "good",
-            technology = "Li-ion",
         )
     }
 
     private fun sessionMetrics(
-        startedAtMs: Long,
         lastSeenAtMs: Long,
         startLevelPercent: Int,
         currentLevelPercent: Int,
-        maxTemperatureC: Float?,
-        averageTemperatureC: Float?,
-        sampleCount: Int,
-        chargingSource: ChargingSource,
-        chargingState: ChargingState,
         status: SessionStatus,
-        timeAbove85Sec: Long = 0L,
-        timeAbove90Sec: Long = 0L,
-        timeAbove35Sec: Long = 0L,
-        timeAbove40Sec: Long = 0L,
-        timeAbove43Sec: Long = 0L,
-        timeAbove45Sec: Long = 0L,
         timeAbove80Sec: Long = 0L,
-        timeAbove95Sec: Long = 0L,
+        timeAbove90Sec: Long = 0L,
         timeHotAndAbove85Sec: Long = 0L,
         timeVeryHotAndAbove90Sec: Long = 0L,
     ): ChargeSessionMetrics {
         return ChargeSessionMetrics(
-            startedAtMs = startedAtMs,
+            startedAtMs = 0L,
             lastSeenAtMs = lastSeenAtMs,
             startLevelPercent = startLevelPercent,
             currentLevelPercent = currentLevelPercent,
             startChargeCounterUah = null,
             currentChargeCounterUah = null,
-            maxTemperatureC = maxTemperatureC,
-            averageTemperatureC = averageTemperatureC,
-            sampleCount = sampleCount,
-            chargingSource = chargingSource,
-            chargingState = chargingState,
+            maxTemperatureC = 30f,
+            averageTemperatureC = 28f,
+            sampleCount = 6,
+            chargingSource = ChargingSource.AC,
             status = status,
-            usefulForHealth = false,
-            quality = SessionQuality.INCOMPLETE,
-            lastNotifiedTargetPercent = null,
-            timeAbove85Sec = timeAbove85Sec,
-            timeAbove90Sec = timeAbove90Sec,
-            timeAbove35Sec = timeAbove35Sec,
-            timeAbove40Sec = timeAbove40Sec,
-            timeAbove43Sec = timeAbove43Sec,
-            timeAbove45Sec = timeAbove45Sec,
             timeAbove80Sec = timeAbove80Sec,
-            timeAbove95Sec = timeAbove95Sec,
+            timeAbove90Sec = timeAbove90Sec,
             timeHotAndAbove85Sec = timeHotAndAbove85Sec,
             timeVeryHotAndAbove90Sec = timeVeryHotAndAbove90Sec,
         )

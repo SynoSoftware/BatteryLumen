@@ -1,36 +1,7 @@
 package com.synosoftware.battery.domain
 
-import com.synosoftware.battery.R
-import com.synosoftware.battery.i18n.TR
-import com.synosoftware.battery.i18n.UiText
-import com.synosoftware.battery.i18n.confidenceReasonText
-import com.synosoftware.battery.i18n.sessionAssessmentText
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
-
-private enum class ReasonKind {
-    HOT_CHARGING_SEVERE,
-    VERY_HOT_NEAR_FULL,
-    HOT_ABOVE_85,
-    WARM_NEAR_FULL,
-    NEAR_FULL_LONG,
-    HOT_ABOVE_85_LONG,
-    VERY_HOT_NEAR_FULL_LONG,
-    COLD_FAST_CHARGE,
-    FAST_CHARGE_HEAT,
-    FAST_CHARGE_NEAR_FULL,
-}
-
-private data class CurrentRiskAssessment(
-    val severity: StressLevel,
-    val reason: ReasonKind?,
-)
-
-private data class TimeEstimate(
-    val minutes: Int?,
-    val confidence: ConfidenceLevel,
-)
 
 class BatteryDecisionEngine {
     fun analyze(
@@ -40,389 +11,194 @@ class BatteryDecisionEngine {
         estimatedCapacityMah: Double? = null,
         historicalBuckets: List<ChargeRateBucket> = emptyList(),
     ): BatteryDecision {
-        val sessionAssessment = session?.let { assessSession(it) }
-        val temperature = resolveTemperature(snapshot, session)
-        val charging = isChargingLike(snapshot)
-
-        val baseThermal = thermalSeverity(temperature)
-        val baseCharge = chargeSeverity(snapshot.levelPercent, charging)
-        val thermalStress = if (session != null) maxBySeverity(baseThermal, sessionThermalStress(session)) else baseThermal
-        val chargeStress = if (session != null) maxBySeverity(baseCharge, sessionChargeLevelStress(session)) else baseCharge
-
-        var combined = maxBySeverity(thermalStress, chargeStress)
-        val reasons = mutableListOf<ReasonKind>()
-
-        if (charging && temperature != null) {
-            when {
-                temperature >= 45f -> {
-                    combined = StressLevel.SEVERE_STRESS
-                    reasons += ReasonKind.HOT_CHARGING_SEVERE
-                }
-                temperature >= 43f && snapshot.levelPercent >= 90 -> {
-                    combined = StressLevel.SEVERE_STRESS
-                    reasons += ReasonKind.VERY_HOT_NEAR_FULL
-                }
-                temperature >= 40f && snapshot.levelPercent >= 85 -> {
-                    combined = maxBySeverity(combined, StressLevel.HIGH_STRESS)
-                    reasons += ReasonKind.HOT_ABOVE_85
-                }
-                temperature >= 35f && snapshot.levelPercent >= 90 -> {
-                    combined = maxBySeverity(combined, StressLevel.HIGH_STRESS)
-                    reasons += ReasonKind.WARM_NEAR_FULL
-                }
-            }
-        }
-
-        if (session != null) {
-            if (session.timeAbove95Sec >= 60 * 60) {
-                combined = maxBySeverity(combined, StressLevel.HIGH_STRESS)
-                reasons += ReasonKind.NEAR_FULL_LONG
-            }
-            if (session.timeHotAndAbove85Sec >= 10 * 60) {
-                combined = maxBySeverity(combined, StressLevel.HIGH_STRESS)
-                reasons += ReasonKind.HOT_ABOVE_85_LONG
-            }
-            if (session.timeVeryHotAndAbove90Sec >= 3 * 60) {
-                combined = StressLevel.SEVERE_STRESS
-                reasons += ReasonKind.VERY_HOT_NEAR_FULL_LONG
-            }
-        }
-
-        val currentUa = snapshot.currentUa
-        var currentReason: ReasonKind? = null
-        if (charging && currentUa != null && estimatedCapacityMah != null && isCurrentReliable(snapshot)) {
-            val currentAssessment = currentRisk(currentUa, estimatedCapacityMah, temperature, snapshot.levelPercent)
-            combined = maxBySeverity(combined, currentAssessment.severity)
-            currentAssessment.reason?.let {
-                currentReason = it
-                reasons += it
-            }
-        }
-
-        val confidence = confidence(snapshot, session, sessionAssessment)
-        val mainReason = reasons.firstOrNull()
-        val reason = mainReason?.let { reasonText(it, temperature) }
-            ?: defaultReason(charging, temperature, thermalStress, chargeStress)
-        val action = buildAction(snapshot, combined, temperature, targetPercent, currentReason)
-        val confidenceReason = confidenceReasonText(confidence)
-        val timeToTarget = estimateMinutes(snapshot, session, targetPercent, historicalBuckets)
-        val timeToFull = estimateMinutes(snapshot, session, 100, historicalBuckets)
+        val reading = Reading(
+            pluggedIn = snapshot.isPluggedIn,
+            state = snapshot.chargingState,
+            temperatureC = snapshot.temperatureC ?: session?.maxTemperatureC ?: session?.averageTemperatureC,
+            levelPercent = snapshot.levelPercent,
+            session = session,
+            cRate = cRate(snapshot, estimatedCapacityMah),
+        )
+        val thermalStress = maxOf(heatStress(reading.temperatureC), sessionHeatStress(session))
+        val chargeLevelStress = levelStress(reading.levelPercent, reading.pluggedIn)
+        val matched = RULES.filter { it.applies(reading) }
+        val strongest = matched.maxByOrNull { it.stress }
+        val stress = maxOf(thermalStress, chargeLevelStress, strongest?.stress ?: StressLevel.GOOD)
 
         return BatteryDecision(
-            stress = combined,
-            thermalStress = thermalStress,
-            chargeLevelStress = chargeStress,
-            reason = reason,
-            action = action,
-            confidence = confidence,
-            confidenceReason = confidenceReason,
-            evidenceGrade = EvidenceGrade.INFERRED,
-            targetPercent = targetPercent,
-            bestStopPercent = targetPercent,
-            timeToTargetMinutes = timeToTarget.minutes,
-            timeToTargetConfidence = timeToTarget.confidence,
-            timeToFullMinutes = timeToFull.minutes,
-            timeToFullConfidence = timeToFull.confidence,
+            stress = stress,
+            // A rule names the reason only when it set the level; otherwise the ladders did.
+            reason = strongest?.takeIf { it.stress == stress }?.reason
+                ?: ladderReason(reading, thermalStress, chargeLevelStress),
+            action = action(
+                reading = reading,
+                stress = stress,
+                targetPercent = targetPercent,
+                coldFastCharge = matched.any { it.reason == DecisionReason.COLD_FAST_CHARGE },
+            ),
+            timeToTargetMinutes = estimateMinutes(reading, snapshot.chargingSource, targetPercent, historicalBuckets),
+            timeToFullMinutes = estimateMinutes(reading, snapshot.chargingSource, FULL_PERCENT, historicalBuckets),
         )
     }
 
-    fun assessSession(session: ChargeSessionMetrics): SessionAssessment {
-        val thermalStress = sessionThermalStress(session)
-        val chargeStress = sessionChargeLevelStress(session)
-        val combinedStress = maxBySeverity(thermalStress, chargeStress)
-        val quality = classifySessionQuality(session)
-        val confidence = when (quality) {
-            SessionQuality.USEFUL -> ConfidenceLevel.HIGH
-            SessionQuality.WEAK -> ConfidenceLevel.MEDIUM
-            SessionQuality.INCOMPLETE -> ConfidenceLevel.LOW
-        }
-        val reason = sessionAssessmentText(quality)
-        return SessionAssessment(
-            quality = quality,
-            confidence = confidence,
-            evidenceGrade = EvidenceGrade.INFERRED,
-            reason = reason,
-            usefulForHealth = quality == SessionQuality.USEFUL,
-            thermalStress = thermalStress,
-            chargeLevelStress = chargeStress,
-            combinedStress = combinedStress,
-        )
-    }
-
-    private fun thermalSeverity(tempC: Float?): StressLevel {
+    private fun heatStress(celsius: Float?): StressLevel {
         return when {
-            tempC == null -> StressLevel.GOOD
-            tempC < 35f -> StressLevel.GOOD
-            tempC < 40f -> StressLevel.NORMAL
-            tempC < 45f -> StressLevel.HIGH_STRESS
+            celsius == null || celsius < WARM_C -> StressLevel.GOOD
+            celsius < HOT_C -> StressLevel.NORMAL
+            celsius < TOO_HOT_C -> StressLevel.HIGH_STRESS
             else -> StressLevel.SEVERE_STRESS
         }
     }
 
-    private fun chargeSeverity(levelPercent: Int, chargingLike: Boolean): StressLevel {
-        return if (chargingLike) {
-            when {
-                levelPercent < 80 -> StressLevel.GOOD
-                levelPercent < 85 -> StressLevel.NORMAL
-                levelPercent < 90 -> StressLevel.NORMAL
-                levelPercent < 95 -> StressLevel.HIGH_STRESS
-                else -> StressLevel.HIGH_STRESS
-            }
-        } else {
-            when {
-                levelPercent >= 95 -> StressLevel.NORMAL
-                levelPercent >= 90 -> StressLevel.GOOD
-                else -> StressLevel.GOOD
-            }
-        }
-    }
-
-    private fun sessionThermalStress(session: ChargeSessionMetrics): StressLevel {
-        var stress = thermalSeverity(session.maxTemperatureC ?: session.averageTemperatureC)
-
-        if (session.timeAbove45Sec >= 3 * 60) {
-            return StressLevel.SEVERE_STRESS
-        }
-        if (session.timeAbove43Sec >= 10 * 60) {
-            stress = maxBySeverity(stress, StressLevel.HIGH_STRESS)
-        }
-        if (session.timeAbove40Sec >= 30 * 60) {
-            stress = maxBySeverity(stress, StressLevel.NORMAL)
-        }
-        if (session.timeAbove35Sec >= 60 * 60) {
-            stress = maxBySeverity(stress, StressLevel.GOOD)
-        }
-
-        return stress
-    }
-
-    private fun sessionChargeLevelStress(session: ChargeSessionMetrics): StressLevel {
-        var stress = when {
-            session.currentLevelPercent >= 95 -> StressLevel.HIGH_STRESS
-            session.currentLevelPercent >= 90 -> StressLevel.HIGH_STRESS
-            session.currentLevelPercent >= 85 -> StressLevel.NORMAL
-            session.currentLevelPercent >= 80 -> StressLevel.NORMAL
+    /** Heat the session has already taken, judged by time spent hot and not by one peak reading. */
+    private fun sessionHeatStress(session: ChargeSessionMetrics?): StressLevel {
+        return when {
+            session == null -> StressLevel.GOOD
+            session.timeAbove45Sec >= 3 * MINUTE_SEC -> StressLevel.SEVERE_STRESS
+            session.timeAbove43Sec >= 10 * MINUTE_SEC -> StressLevel.HIGH_STRESS
+            session.timeAbove40Sec >= 30 * MINUTE_SEC -> StressLevel.NORMAL
             else -> StressLevel.GOOD
-        }
-
-        if (session.timeAbove95Sec >= 60 * 60) {
-            stress = maxBySeverity(stress, StressLevel.HIGH_STRESS)
-        }
-        if (session.timeAbove90Sec >= 15 * 60) {
-            stress = maxBySeverity(stress, StressLevel.HIGH_STRESS)
-        }
-        if (session.timeAbove85Sec >= 30 * 60) {
-            stress = maxBySeverity(stress, StressLevel.NORMAL)
-        }
-        if (session.timeAbove80Sec >= 60 * 60) {
-            stress = maxBySeverity(stress, StressLevel.NORMAL)
-        }
-
-        return stress
-    }
-
-    private fun classifySessionQuality(session: ChargeSessionMetrics): SessionQuality {
-        if (session.status == SessionStatus.INCOMPLETE) {
-            return SessionQuality.INCOMPLETE
-        }
-
-        val gain = session.gainPercent
-        val durationMinutes = session.durationMinutes
-        val maxTemp = session.maxTemperatureC ?: 0f
-        return when {
-            gain >= 30 &&
-                durationMinutes >= 10.0 &&
-                session.sampleCount >= 2 &&
-                session.chargingSource != ChargingSource.WIRELESS &&
-                maxTemp < 45f -> SessionQuality.USEFUL
-
-            gain < 30 ||
-                durationMinutes < 10.0 ||
-                session.sampleCount < 2 ||
-                session.chargingSource == ChargingSource.WIRELESS ||
-                maxTemp >= 45f -> SessionQuality.WEAK
-
-            else -> SessionQuality.WEAK
-        }
-    }
-
-    private fun confidence(
-        snapshot: BatterySnapshot,
-        session: ChargeSessionMetrics?,
-        sessionAssessment: SessionAssessment?,
-    ): ConfidenceLevel {
-        var score = 0
-        if (snapshot.temperatureC != null) score += 1
-        if (snapshot.levelPercent in 0..100) score += 1
-        if (isChargingLike(snapshot)) score += 1
-        if (isCurrentReliable(snapshot)) score += 1
-        if (session != null && session.sampleCount >= 2) score += 1
-        if (sessionAssessment != null && sessionAssessment.usefulForHealth) score += 1
-
-        return when {
-            score >= 5 -> ConfidenceLevel.HIGH
-            score >= 3 -> ConfidenceLevel.MEDIUM
-            else -> ConfidenceLevel.LOW
         }
     }
 
     /**
-     * Secondary risk factor from charge current: high current combined with a cold battery,
-     * a cold battery near full, or sustained heat near full are when fast charging actually
-     * matters (lithium-plating / heat risk), not the current alone.
+     * A high level alone is normal stress at most: every full charge passes it. Wear near full
+     * comes with the hours spent there, which the NEAR_FULL_LONG rule of [RULES] judges.
      */
-    private fun currentRisk(
-        currentUa: Int,
-        estimatedCapacityMah: Double,
-        tempC: Float?,
-        socPct: Int,
-    ): CurrentRiskAssessment {
-        val capacityAh = estimatedCapacityMah / 1000.0
-        if (capacityAh <= 0.0) return CurrentRiskAssessment(StressLevel.GOOD, null)
+    private fun levelStress(levelPercent: Int, pluggedIn: Boolean): StressLevel {
+        val normalFrom = if (pluggedIn) 80 else 95
+        return if (levelPercent >= normalFrom) StressLevel.NORMAL else StressLevel.GOOD
+    }
+
+    private fun ladderReason(reading: Reading, thermalStress: StressLevel, chargeLevelStress: StressLevel): DecisionReason {
+        return when {
+            !reading.pluggedIn -> if (reading.atLeast(HOT_C)) DecisionReason.HOT_ON_BATTERY else DecisionReason.ON_BATTERY
+            reading.temperatureC == null -> DecisionReason.TEMPERATURE_UNAVAILABLE
+            thermalStress > StressLevel.GOOD && thermalStress >= chargeLevelStress -> when {
+                reading.atLeast(HOT_C) -> DecisionReason.HOT_CHARGING
+                reading.atLeast(WARM_C) -> DecisionReason.WARM_CHARGING
+                else -> DecisionReason.HOT_EARLIER
+            }
+            reading.state == ChargingState.PAUSED -> DecisionReason.PAUSED
+            chargeLevelStress > StressLevel.GOOD -> DecisionReason.NEAR_FULL
+            else -> DecisionReason.REASONABLE
+        }
+    }
+
+    private fun action(
+        reading: Reading,
+        stress: StressLevel,
+        targetPercent: Int,
+        coldFastCharge: Boolean,
+    ): DecisionAction {
+        if (!reading.pluggedIn) return if (reading.atLeast(HOT_C)) DecisionAction.COOL else DecisionAction.NONE
+
+        val atTarget = reading.levelPercent >= targetPercent
+        return when (stress) {
+            StressLevel.SEVERE_STRESS -> DecisionAction.UNPLUG_NOW
+
+            StressLevel.HIGH_STRESS -> when {
+                coldFastCharge -> DecisionAction.SLOW_CHARGE_COLD
+                reading.atLeast(HOT_C) -> DecisionAction.COOL_OR_UNPLUG
+                atTarget -> DecisionAction.UNPLUG
+                else -> DecisionAction.AVOID_FULL
+            }
+
+            StressLevel.NORMAL -> if (atTarget) DecisionAction.UNPLUG_IF_NOT_NEEDED else DecisionAction.CONTINUE
+
+            StressLevel.GOOD, StressLevel.EXCELLENT -> DecisionAction.CONTINUE
+        }
+    }
+
+    /** Charge current as a fraction of capacity per hour; null when it cannot be trusted. */
+    private fun cRate(snapshot: BatterySnapshot, capacityMah: Double?): Double? {
+        val currentUa = snapshot.currentUa ?: return null
+        if (capacityMah == null || capacityMah <= 0.0) return null
+        if (!snapshot.isCharging || !isCurrentReliable(snapshot)) return null
+
         val amps = abs(currentUa) / 1_000_000.0
-        val cRate = amps / capacityAh
-
-        return when {
-            tempC != null && tempC < 10f && cRate >= 0.5 ->
-                CurrentRiskAssessment(StressLevel.HIGH_STRESS, ReasonKind.COLD_FAST_CHARGE)
-            tempC != null && tempC < 15f && socPct >= 80 && cRate >= 0.5 ->
-                CurrentRiskAssessment(StressLevel.HIGH_STRESS, ReasonKind.COLD_FAST_CHARGE)
-            cRate >= 1.5 && tempC != null && tempC >= 35f ->
-                CurrentRiskAssessment(StressLevel.HIGH_STRESS, ReasonKind.FAST_CHARGE_HEAT)
-            cRate >= 1.0 && socPct >= 85 ->
-                CurrentRiskAssessment(StressLevel.NORMAL, ReasonKind.FAST_CHARGE_NEAR_FULL)
-            else ->
-                CurrentRiskAssessment(StressLevel.GOOD, null)
-        }
+        return amps / (capacityMah / 1000.0)
     }
 
-    private fun reasonText(kind: ReasonKind, temperature: Float?): UiText {
-        val temp = temperature?.roundOne() ?: ""
-        return when (kind) {
-            ReasonKind.HOT_CHARGING_SEVERE -> TR(R.string.decision_reason_hot_charging, temp)
-            ReasonKind.VERY_HOT_NEAR_FULL -> TR(R.string.decision_reason_hot_charging, temp)
-            ReasonKind.HOT_ABOVE_85 -> TR(R.string.decision_reason_hot_charging, temp)
-            ReasonKind.WARM_NEAR_FULL -> TR(R.string.decision_reason_warm_near_full, temp)
-            ReasonKind.NEAR_FULL_LONG -> TR(R.string.decision_reason_near_full)
-            ReasonKind.HOT_ABOVE_85_LONG -> TR(R.string.decision_reason_hot_above_85_long)
-            ReasonKind.VERY_HOT_NEAR_FULL_LONG -> TR(R.string.decision_reason_very_hot_near_full_long)
-            ReasonKind.COLD_FAST_CHARGE -> TR(R.string.decision_reason_cold_fast_charge, temp)
-            ReasonKind.FAST_CHARGE_HEAT -> TR(R.string.decision_reason_fast_charge_heat, temp)
-            ReasonKind.FAST_CHARGE_NEAR_FULL -> TR(R.string.decision_reason_fast_charge_near_full)
-        }
-    }
-
-    private fun defaultReason(
-        charging: Boolean,
-        temperature: Float?,
-        thermalStress: StressLevel,
-        chargeStress: StressLevel,
-    ): UiText {
-        return when {
-            !charging -> TR(R.string.decision_reason_not_charging)
-            temperature == null -> TR(R.string.decision_reason_temperature_unavailable)
-            thermalStress.severity > chargeStress.severity -> TR(R.string.decision_reason_temperature_dominant)
-            chargeStress.severity > thermalStress.severity -> TR(R.string.decision_reason_charge_dominant)
-            else -> TR(R.string.decision_reason_reasonable)
-        }
-    }
-
-    private fun buildAction(
-        snapshot: BatterySnapshot,
-        combinedStress: StressLevel,
-        temperature: Float?,
-        targetPercent: Int,
-        currentReason: ReasonKind?,
-    ): UiText {
-        if (!isChargingLike(snapshot)) {
-            return TR(R.string.decision_action_not_charging)
-        }
-
-        return when (combinedStress) {
-            StressLevel.SEVERE_STRESS ->
-                TR(R.string.decision_action_unplug_now)
-
-            StressLevel.HIGH_STRESS ->
-                when {
-                    currentReason == ReasonKind.COLD_FAST_CHARGE ->
-                        TR(R.string.decision_action_slow_charge_cold)
-                    temperature != null && temperature >= 40f ->
-                        TR(R.string.decision_action_cool)
-                    snapshot.levelPercent >= targetPercent ->
-                        TR(R.string.decision_action_unplug_if_not_needed)
-                    else ->
-                        TR(R.string.decision_action_avoid_full)
-                }
-
-            StressLevel.NORMAL ->
-                if (snapshot.levelPercent >= targetPercent) {
-                    TR(R.string.decision_action_unplug_if_not_needed)
-                } else {
-                    TR(R.string.decision_action_continue)
-                }
-
-            else ->
-                TR(R.string.decision_action_continue)
-        }
-    }
-
+    /**
+     * Adds up the time for each percent still to gain. The rate for a percent comes from the
+     * session's own rate in that band, then from this device's history, then from the session's
+     * overall rate. Null when none of them gives a rate.
+     */
     private fun estimateMinutes(
-        snapshot: BatterySnapshot,
-        session: ChargeSessionMetrics?,
+        reading: Reading,
+        plugType: ChargingSource,
         targetPercent: Int,
-        historicalBuckets: List<ChargeRateBucket>,
-    ): TimeEstimate {
-        if (!isChargingLike(snapshot)) {
-            return TimeEstimate(null, ConfidenceLevel.LOW)
-        }
-        if (snapshot.levelPercent >= targetPercent) {
-            return TimeEstimate(0, ConfidenceLevel.HIGH)
-        }
+        buckets: List<ChargeRateBucket>,
+    ): Int? {
+        if (!reading.pluggedIn) return null
+        if (reading.levelPercent >= targetPercent) return 0
+        // A paused charge gains nothing, so no rate tells when it reaches the target.
+        if (reading.state != ChargingState.CHARGING) return null
 
-        val sessionRate = session?.let {
-            val gain = it.gainPercent
-            val durationMinutes = it.durationMinutes
-            if (gain < 5 || durationMinutes < 5.0) return@let null
-            (gain / durationMinutes).takeIf { rate -> rate > 0.01 }
-        }
-
-        val plugType = snapshot.chargingSource
-        val tempBand = tempBandFor(snapshot.temperatureC ?: session?.maxTemperatureC ?: session?.averageTemperatureC)
+        val session = reading.session
+        val overallRate = session
+            ?.takeIf { it.gainPercent >= 5 && it.durationMinutes >= 5.0 }
+            ?.let { it.gainPercent / it.durationMinutes }
+        val tempBand = tempBandFor(reading.temperatureC)
 
         var minutes = 0.0
-        var usedHistorical = false
-
-        for (soc in snapshot.levelPercent until targetPercent) {
-            val historicalRate = historicalBuckets
-                .filter {
-                    soc >= it.band.fromInclusive &&
-                        soc < it.band.toExclusive &&
-                        it.plugType == plugType &&
-                        it.tempBand == tempBand
-                }
-                .maxByOrNull { it.sampleCount }
-                ?.medianPctPerMinute
-
-            val rate = sessionRate ?: historicalRate ?: return TimeEstimate(null, ConfidenceLevel.LOW)
-            if (sessionRate == null) usedHistorical = true
+        for (levelPercent in reading.levelPercent until targetPercent) {
+            val rate = session?.let { chargeRateAt(it, levelPercent) }
+                ?: buckets.rateAt(levelPercent, plugType, tempBand)
+                ?: overallRate
+                ?: return null
             minutes += 1.0 / rate
         }
 
-        val confidence = if (usedHistorical) ConfidenceLevel.MEDIUM else ConfidenceLevel.HIGH
-        return TimeEstimate(ceil(minutes).toInt().coerceAtLeast(1), confidence)
+        return ceil(minutes).toInt().coerceAtLeast(1)
     }
 
-    private fun resolveTemperature(snapshot: BatterySnapshot, session: ChargeSessionMetrics?): Float? {
-        return snapshot.temperatureC ?: session?.maxTemperatureC ?: session?.averageTemperatureC
+    private companion object {
+        const val MINUTE_SEC = 60L
     }
-
-    private fun isChargingLike(snapshot: BatterySnapshot): Boolean {
-        return snapshot.chargingState == ChargingState.CHARGING || snapshot.chargingState == ChargingState.FULL
-    }
-
-    private fun maxBySeverity(first: StressLevel, second: StressLevel): StressLevel {
-        return if (first.severity >= second.severity) first else second
-    }
-
-    private fun Float.roundOne(): String = String.format(Locale.ROOT, "%.1f", this)
 }
+
+private class Reading(
+    val pluggedIn: Boolean,
+    val state: ChargingState,
+    val temperatureC: Float?,
+    val levelPercent: Int,
+    val session: ChargeSessionMetrics?,
+    val cRate: Double?,
+) {
+    fun atLeast(celsius: Float): Boolean = temperatureC != null && temperatureC >= celsius
+
+    fun below(celsius: Float): Boolean = temperatureC != null && temperatureC < celsius
+
+    fun chargesAt(rate: Double): Boolean = cRate != null && cRate >= rate
+
+    fun spent(minutes: Int, counter: (ChargeSessionMetrics) -> Long): Boolean {
+        return session != null && counter(session) >= minutes * 60L
+    }
+}
+
+private class Rule(
+    val stress: StressLevel,
+    val reason: DecisionReason,
+    val applies: Reading.() -> Boolean,
+)
+
+/**
+ * The conditions that raise stress beyond the temperature and charge-level ladders. The first
+ * rule of the highest matching level names the reason, so the order here is the priority.
+ * High charge current matters only with cold, heat or a nearly full battery, not alone.
+ */
+private val RULES = listOf(
+    Rule(StressLevel.SEVERE_STRESS, DecisionReason.HOT_CHARGING) { pluggedIn && atLeast(TOO_HOT_C) },
+    Rule(StressLevel.SEVERE_STRESS, DecisionReason.HOT_CHARGING) { pluggedIn && atLeast(VERY_HOT_C) && levelPercent >= 90 },
+    Rule(StressLevel.HIGH_STRESS, DecisionReason.HOT_CHARGING) { pluggedIn && atLeast(HOT_C) && levelPercent >= 85 },
+    Rule(StressLevel.HIGH_STRESS, DecisionReason.WARM_NEAR_FULL) { pluggedIn && atLeast(WARM_C) && levelPercent >= 90 },
+    Rule(StressLevel.HIGH_STRESS, DecisionReason.NEAR_FULL_LONG) { spent(minutes = 60) { it.timeAbove90Sec } },
+    Rule(StressLevel.HIGH_STRESS, DecisionReason.HOT_ABOVE_85_LONG) { spent(minutes = 10) { it.timeHotAndAbove85Sec } },
+    Rule(StressLevel.SEVERE_STRESS, DecisionReason.VERY_HOT_NEAR_FULL_LONG) { spent(minutes = 3) { it.timeVeryHotAndAbove90Sec } },
+    Rule(StressLevel.HIGH_STRESS, DecisionReason.COLD_FAST_CHARGE) { chargesAt(0.5) && below(10f) },
+    Rule(StressLevel.HIGH_STRESS, DecisionReason.COLD_FAST_CHARGE) { chargesAt(0.5) && below(15f) && levelPercent >= 80 },
+    Rule(StressLevel.HIGH_STRESS, DecisionReason.FAST_CHARGE_HEAT) { chargesAt(1.5) && atLeast(WARM_C) },
+    Rule(StressLevel.NORMAL, DecisionReason.FAST_CHARGE_NEAR_FULL) { chargesAt(1.0) && levelPercent >= 85 },
+)

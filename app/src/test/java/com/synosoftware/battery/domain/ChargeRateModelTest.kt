@@ -8,9 +8,9 @@ class ChargeRateModelTest {
     @Test
     fun buildsBucketFromThreeOverlappingSessionsOfSamePlugAndTempBand() {
         val sessions = listOf(
-            completedSession(startLevelPercent = 78, currentLevelPercent = 88, durationMinutes = 20.0, avgTempC = 32f),
-            completedSession(startLevelPercent = 79, currentLevelPercent = 87, durationMinutes = 20.0, avgTempC = 31f),
-            completedSession(startLevelPercent = 80, currentLevelPercent = 90, durationMinutes = 20.0, avgTempC = 33f),
+            completedSession(78, 88, durationMinutes = 20, avgTempC = 32f, minutesAbove80 = 16, minutesAbove85 = 6),
+            completedSession(79, 87, durationMinutes = 20, avgTempC = 31f, minutesAbove80 = 14, minutesAbove85 = 4),
+            completedSession(80, 90, durationMinutes = 20, avgTempC = 33f, minutesAbove80 = 20, minutesAbove85 = 10),
         )
 
         val buckets = buildChargeRateBuckets(sessions)
@@ -25,8 +25,8 @@ class ChargeRateModelTest {
     @Test
     fun dropsBucketsBelowMinimumSampleCount() {
         val sessions = listOf(
-            completedSession(startLevelPercent = 78, currentLevelPercent = 86, durationMinutes = 16.0, avgTempC = 32f),
-            completedSession(startLevelPercent = 79, currentLevelPercent = 87, durationMinutes = 20.0, avgTempC = 31f),
+            completedSession(78, 86, durationMinutes = 16, avgTempC = 32f, minutesAbove80 = 12, minutesAbove85 = 2),
+            completedSession(79, 87, durationMinutes = 20, avgTempC = 31f, minutesAbove80 = 14, minutesAbove85 = 4),
         )
 
         val buckets = buildChargeRateBuckets(sessions)
@@ -37,14 +37,25 @@ class ChargeRateModelTest {
     @Test
     fun ignoresSessionsThatDoNotOverlapTheRequestedBand() {
         val sessions = listOf(
-            completedSession(startLevelPercent = 10, currentLevelPercent = 40, durationMinutes = 30.0, avgTempC = 32f),
-            completedSession(startLevelPercent = 12, currentLevelPercent = 45, durationMinutes = 33.0, avgTempC = 31f),
-            completedSession(startLevelPercent = 15, currentLevelPercent = 50, durationMinutes = 35.0, avgTempC = 33f),
+            completedSession(10, 40, durationMinutes = 30, avgTempC = 32f),
+            completedSession(12, 45, durationMinutes = 33, avgTempC = 31f),
+            completedSession(15, 50, durationMinutes = 35, avgTempC = 33f),
         )
 
         val buckets = buildChargeRateBuckets(sessions)
 
         assertTrue(buckets.none { it.band == SocBand(80, 85) })
+    }
+
+    @Test
+    fun sampledSessionsGiveNoBandRate() {
+        val sampled = List(3) {
+            completedSession(78, 88, durationMinutes = 20, avgTempC = 32f, minutesAbove80 = 16, minutesAbove85 = 6)
+                .copy(longestGapSec = 15 * 60L)
+        }
+
+        assertTrue(buildChargeRateBuckets(sampled).isEmpty())
+        assertEquals(null, chargeRateAt(sampled.first(), levelPercent = 82))
     }
 
     @Test
@@ -59,14 +70,14 @@ class ChargeRateModelTest {
     private fun completedSession(
         startLevelPercent: Int,
         currentLevelPercent: Int,
-        durationMinutes: Double,
+        durationMinutes: Int,
         avgTempC: Float,
+        minutesAbove80: Int = 0,
+        minutesAbove85: Int = 0,
     ): ChargeSessionMetrics {
-        val startedAtMs = 0L
-        val lastSeenAtMs = (durationMinutes * 60_000.0).toLong()
         return ChargeSessionMetrics(
-            startedAtMs = startedAtMs,
-            lastSeenAtMs = lastSeenAtMs,
+            startedAtMs = 0L,
+            lastSeenAtMs = durationMinutes * 60_000L,
             startLevelPercent = startLevelPercent,
             currentLevelPercent = currentLevelPercent,
             startChargeCounterUah = null,
@@ -74,14 +85,10 @@ class ChargeRateModelTest {
             maxTemperatureC = avgTempC,
             averageTemperatureC = avgTempC,
             sampleCount = 4,
-            timeAbove85Sec = 0L,
-            timeAbove90Sec = 0L,
             chargingSource = ChargingSource.AC,
-            chargingState = ChargingState.DISCHARGING,
             status = SessionStatus.COMPLETED,
-            usefulForHealth = true,
-            quality = SessionQuality.USEFUL,
-            lastNotifiedTargetPercent = null,
+            timeAbove80Sec = minutesAbove80 * 60L,
+            timeAbove85Sec = minutesAbove85 * 60L,
         )
     }
 }
