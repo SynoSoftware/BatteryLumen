@@ -15,3 +15,12 @@ thermometer
 triangle-alert
 x
 zap
+arrow-left
+bell-off
+calendar
+chevron-right
+external-link
+minus
+pause
+pencil
+plus

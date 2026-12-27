@@ -30,36 +30,67 @@ val Red300 = Color(0xFFFFB4AB)
 val Red600 = Color(0xFF93000A)
 
 // Semantic theme tokens.
-val LightBackgroundTop = Color(0xFFF4FBF8)
-val LightBackgroundMid = Color(0xFFF7FBF9)
-val LightBackgroundBottom = Color(0xFFF4FBF8)
-val LightChrome = Color(0xFFF7FBF9)
-val LightSecondaryContainer = Color(0xFFFFE0BB)
+val LightBackground = Color(0xFFF3F8F8)
+val LightSecondaryContainer = Color(0xFFBFD7D3)
+val LightOnSecondaryContainer = Slate900
 val LightTertiaryContainer = Color(0xFFE3F6EC)
 val LightOnTertiaryContainer = Color(0xFF16694B)
-val LightSurfaceVariant = Color(0xFFE2EAE7)
-val LightSurfaceContainerLow = Color(0xFFF1F6F4)
-val LightSurfaceContainer = Color(0xFFE9EFEC)
-val LightSurfaceContainerHigh = Color(0xFFE2E9E6)
-val LightSurfaceContainerHighest = Color(0xFFDDE4E1)
-val LightOutlineVariant = Color(0xFFBACAC5)
+val LightSurfaceVariant = Color(0xFFE3ECEB)
+val LightSurfaceContainerLow = Color.White
+val LightSurfaceContainer = Color.White
+val LightSurfaceContainerHigh = Color(0xFFE3ECEB)
+val LightSurfaceContainerHighest = Color(0xFFD8E3E1)
+val LightOutlineVariant = Color(0xFFCBD8D6)
+val LightOnSurfaceVariant = Color(0xFF465467)
+val LightRim = Color(0xFF9FB4B1)
+val LightGlass = Color(0x9EFFFFFF)
 val LightError = Color(0xFFBA1A1A)
 val LightErrorContainer = Color(0xFFFFDAD6)
 val LightOnErrorContainer = Color(0xFF93000A)
 
-val DarkBackgroundTop = Color(0xFF07101F)
-val DarkBackgroundMid = Slate900
-val DarkBackgroundBottom = Slate950
-val DarkChrome = DarkBackgroundTop
+val DarkBackground = Color(0xFF070D1B)
 val DarkPrimaryContainer = Color(0xFF2DD4BF)
 val DarkOnPrimaryContainer = Color(0xFF00574D)
-val DarkSecondaryContainer = Slate600
-val DarkOnSecondaryContainer = Slate300
+val DarkSecondaryContainer = Color(0xFF224551)
+val DarkOnSecondaryContainer = Slate200
 val DarkSurfaceContainerLowest = Slate950
-val DarkSurfaceContainerLow = Slate850
-val DarkSurfaceContainer = Slate800
-val DarkSurfaceContainerHigh = Slate700
+val DarkSurfaceContainerLow = Color(0xFF121A2C)
+val DarkSurfaceContainer = Color(0xFF121A2C)
+val DarkSurfaceContainerHigh = Color(0xFF1F2A40)
 val DarkSurfaceContainerHighest = Slate600
-val DarkOutlineVariant = Slate700
+val DarkOutlineVariant = Color(0xFF26324A)
+val DarkOnSurface = Color(0xFFE8EEF4)
+val DarkOnSurfaceVariant = Color(0xFFA9B7C6)
+val DarkRim = Color(0xFF4A5B78)
+val DarkGlass = Color(0x0BFFFFFF)
 val DarkErrorContainer = Red600
 val DarkOnErrorContainer = Color(0xFFFFDAD6)
+
+// Temperature, from cold to very hot: on dark, for large surfaces on light, and for small shapes on light.
+val HeatDark1 = Color(0xFF4CC9F0)
+val HeatDark2 = Color(0xFF2FE6C8)
+val HeatDark3 = Color(0xFF4BEBA8)
+val HeatDark4 = Color(0xFFC6E85A)
+val HeatDark5 = Color(0xFFE4E35A)
+val HeatDark6 = Color(0xFFFFA63D)
+val HeatDark7 = Color(0xFFFF5A47)
+val HeatLight1 = Color(0xFF1FB2DC)
+val HeatLight2 = Color(0xFF12BFA2)
+val HeatLight3 = Color(0xFF2FC58A)
+val HeatLight4 = Color(0xFFA9CF2F)
+val HeatLight5 = Color(0xFFCFCB2A)
+val HeatLight6 = Color(0xFFFA9A2A)
+val HeatLight7 = Color(0xFFF0523F)
+val HeatDeep1 = Color(0xFF0B8FB8)
+val HeatDeep2 = Color(0xFF0C8F7C)
+val HeatDeep3 = Color(0xFF23905F)
+val HeatDeep4 = Color(0xFF5C9A0A)
+val HeatDeep5 = Color(0xFF7A9400)
+val HeatDeep6 = Color(0xFFC76300)
+val HeatDeep7 = Color(0xFFD8402E)
+
+/** The dark ink on the light of the battery, which is bright in both themes. */
+val InkOnLight = Color(0xFF04201F)
+
+/** What the light of the battery fades to at its bottom. */
+val LightDepth = Color(0xFF0A3A66)
