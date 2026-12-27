@@ -1,126 +1,92 @@
 <resources>
     <!-- above -->
-    <string name="above_85_label">Über 85</string>
-    <string name="above_90_label">Über 90</string>
 
     <!-- allow -->
-    <string name="allow_notifications">Benachrichtigungen erlauben</string>
 
     <!-- app -->
     <string name="app_name">Battery Lumen</string>
-    <string name="app_title">Battery Lumen</string>
 
     <!-- best -->
-    <string name="best_stop_label">Optimaler Stopp</string>
 
-    <!-- capability -->
-    <string name="capability_battery_level_availability">Auf jedem Gerät verfügbar</string>
-    <string name="capability_battery_level_fallback">Nur Akkuprozentsatz anzeigen</string>
-    <string name="capability_battery_level_label">Akkustand</string>
-    <string name="capability_battery_level_rule">Verwendet den Systemstatus als aktuellen Messwert.</string>
-    <string name="capability_battery_level_source">Android-Akku-Broadcast</string>
-    <string name="capability_battery_temperature_availability">Auf vielen Geräten verfügbar</string>
-    <string name="capability_battery_temperature_fallback">Temperatur ausblenden, wenn nicht verfügbar</string>
-    <string name="capability_battery_temperature_label">Akkutemperatur</string>
-    <string name="capability_battery_temperature_rule">Verwendet die gemessene Temperatur, wenn das Gerät sie meldet.</string>
-    <string name="capability_battery_temperature_source">BatteryManager</string>
-    <string name="capability_celsius_unit">Celsius</string>
-    <string name="capability_charge_counter_availability">Auf einigen Geräten verfügbar</string>
-    <string name="capability_charge_counter_fallback">Ladezähler ausblenden, wenn nicht verfügbar</string>
-    <string name="capability_charge_counter_label">Ladezähler</string>
-    <string name="capability_charge_counter_rule">Verwendet den verbleibenden Ladezähler, wenn das Gerät ihn bereitstellt.</string>
-    <string name="capability_charge_counter_source">BatteryManager</string>
-    <string name="capability_current_now_availability">Auf einigen Geräten verfügbar</string>
-    <string name="capability_current_now_fallback">Stromstärke ausblenden, wenn nicht verfügbar</string>
-    <string name="capability_current_now_label">Aktuelle Stromstärke</string>
-    <string name="capability_current_now_rule">Verwendet die momentane Stromstärke, wenn das Gerät sie bereitstellt.</string>
-    <string name="capability_current_now_source">BatteryManager</string>
-    <string name="capability_enum_unit">Enum</string>
-    <string name="capability_microamp_hour_unit">Mikroamperestunde</string>
-    <string name="capability_microamp_unit">Mikroampere</string>
-    <string name="capability_millivolt_unit">Millivolt</string>
-    <string name="capability_percent_unit">Prozent</string>
-    <string name="capability_plug_type_availability">Auf den meisten Geräten verfügbar</string>
-    <string name="capability_plug_type_fallback">Quelle als unbekannt behandeln</string>
-    <string name="capability_plug_type_label">Anschlusstyp</string>
-    <string name="capability_plug_type_rule">Verwendet den gemeldeten Anschlusstyp als Hinweis.</string>
-    <string name="capability_plug_type_source">Android-Akku-Broadcast</string>
-    <string name="capability_voltage_availability">Auf vielen Geräten verfügbar</string>
-    <string name="capability_voltage_fallback">Spannung ausblenden, wenn nicht verfügbar</string>
-    <string name="capability_voltage_label">Spannung</string>
-    <string name="capability_voltage_rule">Verwendet die gemeldeten Millivolt, wenn verfügbar.</string>
-    <string name="capability_voltage_source">BatteryManager</string>
+    <!-- action -->
+    <string name="action_allow">Erlauben</string>
+    <string name="action_close_note">Diesen Hinweis schließen</string>
+    <string name="action_edit">Ändern</string>
+    <string name="action_edit_design_capacity">Kapazität im Neuzustand in den Einstellungen festlegen</string>
+    <string name="action_ok">OK</string>
+    <string name="action_open">Öffnen</string>
+    <string name="action_open_battery_use">Android-Einstellungen dieser App öffnen</string>
+    <string name="action_open_recording_settings">Einstellungen bei Aufzeichnung im Hintergrund öffnen</string>
+    <string name="action_alarm_higher">Alarm %1$s%% höher</string>
+    <string name="action_alarm_lower">Alarm %1$s%% niedriger</string>
+    <string name="action_allow_alarm">Benachrichtigungen erlauben, damit der Alarm klingelt</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_open_alarm_sound">Android-Seite für den Alarmton öffnen</string>
+    <string name="action_set">Festlegen</string>
+
+    <!-- battery use: Android's own names for the choices -->
+    <string name="battery_use_label">Akku</string>
+    <string name="battery_use_optimized">Optimiert</string>
+    <string name="battery_use_restricted">Eingeschränkt</string>
+    <string name="battery_use_unrestricted">Nicht eingeschränkt</string>
+    <string name="battery_level">Akku bei %1$s</string>
+
+    <!-- condition -->
+    <string name="condition_cold">Kalt</string>
+    <string name="condition_dead">Defekt</string>
+    <string name="condition_failing">Fehlerhaft</string>
+    <string name="condition_good">Gut</string>
+    <string name="condition_over_voltage">Spannung zu hoch</string>
+    <string name="condition_overheated">Überhitzt</string>
 
     <!-- charging -->
     <string name="charging_source_ac">Netzteil</string>
     <string name="charging_source_dock">Dock</string>
+    <string name="charging_source_none">Keine</string>
     <string name="charging_source_unknown">Unbekannt</string>
     <string name="charging_source_usb">USB</string>
     <string name="charging_source_wireless">Kabellos</string>
-    <string name="charging_state_charging">Wird geladen</string>
-    <string name="charging_state_discharging">Entlädt sich</string>
+    <string name="charging_state_charging">Lädt</string>
     <string name="charging_state_full">Voll</string>
-    <string name="charging_state_unknown">Unbekannt</string>
+    <string name="charging_state_paused">Pausiert</string>
+    <string name="charging_hot">Heiß, %1$s</string>
+    <string name="charging_hot_for">Heiß für %1$s</string>
+    <string name="charging_very_hot">Sehr heiß, %1$s</string>
 
     <!-- confidence -->
-    <string name="confidence_high">Hoch</string>
-    <string name="confidence_low">Niedrig</string>
-    <string name="confidence_medium">Mittel</string>
-    <string name="confidence_reason_high">Genug Messwerte und brauchbare Ladevorgänge</string>
-    <string name="confidence_reason_low">Noch zu wenig Daten</string>
-    <string name="confidence_reason_medium">Einige Messwerte fehlen noch</string>
-    <string name="confidence_summary">Vertrauen: %1$s. %2$s</string>
 
     <!-- continue -->
-    <string name="continue_charging_or_set_target">Weiterladen oder ein Ziel festlegen</string>
 
     <!-- current -->
     <string name="current_label">Stromstärke</string>
-    <string name="current_session_label">Aktuelle Sitzung</string>
 
     <!-- daily -->
-    <string name="daily_summary_above_85_issue">Heute %1$s über 85%% verbracht</string>
-    <string name="daily_summary_above_90_issue">Heute %1$s über 90%% verbracht</string>
-    <string name="daily_summary_advice_above_85">Verbringe nach Erreichen des Ziels weniger Zeit am Stecker.</string>
-    <string name="daily_summary_advice_above_90">Nutze ein Ziel von 80-85%%, wenn keine volle Ladung benötigt wird.</string>
-    <string name="daily_summary_advice_hot">Lass das Telefon beim Laden abkühlen. Vermeide Sonne, Spiele, dicke Hüllen und kabelloses Laden bei Wärme.</string>
-    <string name="daily_summary_advice_hot_above_85">Vermeide Laden bei Hitze, besonders nahe der vollen Ladung.</string>
-    <string name="daily_summary_advice_none">Keine größere Änderung nötig.</string>
-    <string name="daily_summary_based_on">Basierend auf %1$s Ladevorgängen heute</string>
-    <string name="daily_summary_collecting">Daten werden gesammelt</string>
-    <string name="daily_summary_good">Gut</string>
-    <string name="daily_summary_issue_hot">Heute heißes Laden</string>
-    <string name="daily_summary_issue_hot_above_85">Akku war heute heiß und über 85%% geladen</string>
-    <string name="daily_summary_no_issue">Kein größeres Problem</string>
-    <string name="daily_summary_normal">Normal</string>
-    <string name="daily_summary_risky">Riskant</string>
-    <string name="daily_summary_title">Heute</string>
-    <string name="daily_summary_waiting">Öffne die App während des Ladens, um die heutige Zusammenfassung zu erstellen.</string>
 
     <!-- decision -->
-    <string name="decision_action_avoid_full">Volladen vermeiden</string>
+    <string name="decision_action_avoid_full">Vor dem Vollladen trennen</string>
     <string name="decision_action_continue">Weiterladen</string>
-    <string name="decision_action_cool">Gerät abkühlen lassen oder Stecker ziehen</string>
-    <string name="decision_action_not_charging">Mit dem Laden beginnen, um Hinweise zu sehen</string>
+    <string name="decision_action_cool">Telefon kühlen</string>
     <string name="decision_action_slow_charge_cold">Lasse den Akku sich erwärmen, bevor du schnell lädst</string>
-    <string name="decision_action_unplug_if_not_needed">Stecker ziehen, wenn keine volle Ladung benötigt wird</string>
+    <string name="decision_action_unplug_if_not_needed">Trennen, wenn es dir passt</string>
     <string name="decision_action_unplug_now">Jetzt Stecker ziehen</string>
-    <string name="decision_details_hint">Öffne die Details, um die Belege zu prüfen.</string>
-    <string name="decision_reason_charge_dominant">Der Ladestand ist aktuell der Hauptfaktor</string>
-    <string name="decision_reason_charge_label">Belastung durch Ladestand</string>
-    <string name="decision_reason_cold_fast_charge">Schnellladen bei Kälte: %1$s°C</string>
-    <string name="decision_reason_fast_charge_heat">Schnellladen erzeugt zusätzliche Hitze: %1$s°C</string>
+    <string name="decision_reason_cold_fast_charge">Schnellladen bei Kälte</string>
+    <string name="decision_reason_fast_charge_heat">Schnellladen erzeugt Hitze</string>
     <string name="decision_reason_fast_charge_near_full">Schnellladen nahe der vollen Ladung</string>
-    <string name="decision_reason_hot_above_85_long">Der Akku war länger heiß und über 85%% geladen</string>
-    <string name="decision_reason_hot_charging">Laden bei Hitze: %1$s°C</string>
+    <string name="decision_reason_hot_above_85_long">Heiß und über 85%% für %1$s</string>
     <string name="decision_reason_near_full">Fast voll während des Ladens</string>
     <string name="decision_reason_not_charging">Lädt nicht</string>
-    <string name="decision_reason_reasonable">Ladevorgang sieht unbedenklich aus</string>
-    <string name="decision_reason_temperature_dominant">Die Temperatur ist aktuell der Hauptfaktor</string>
-    <string name="decision_reason_temperature_unavailable">Temperatur nicht verfügbar; das Risiko basiert auf dem Ladestand</string>
-    <string name="decision_reason_very_hot_near_full_long">Der Akku war mehrere Minuten sehr heiß nahe der vollen Ladung</string>
-    <string name="decision_reason_warm_near_full">Warm und fast voll während des Ladens: %1$s°C</string>
-    <string name="decision_thermal_label">Thermische Belastung</string>
+    <string name="decision_reason_temperature_unavailable">Das Telefon meldet keine Temperatur</string>
+    <string name="decision_reason_very_hot_near_full_long">Sehr heiß und fast voll für %1$s</string>
+    <string name="decision_reason_warm_near_full">Warm und fast voll</string>
+    <string name="decision_action_cool_or_unplug">Telefon kühlen oder trennen</string>
+    <string name="decision_action_unplug">Stecker ziehen</string>
+    <string name="decision_reason_hot">Heiß, %1$s</string>
+    <string name="decision_reason_hot_earlier">War bei diesem Laden schon heiß</string>
+    <string name="decision_reason_hot_on_battery">Heiß, lädt nicht</string>
+    <string name="decision_reason_near_full_long">Über 90%% für %1$s</string>
+    <string name="decision_reason_paused">Laden vom Telefon pausiert</string>
+    <string name="decision_reason_too_hot">Zu heiß, %1$s</string>
+    <string name="decision_reason_warm">Warm, %1$s</string>
 
     <!-- evidence -->
     <string name="evidence_estimated">Geschätzt</string>
@@ -128,61 +94,81 @@
     <string name="evidence_inferred">Abgeleitet</string>
     <string name="evidence_measured">Gemessen</string>
 
-    <!-- fallback -->
-    <string name="fallback_label">Ersatzwert: %1$s</string>
+    <!-- fact -->
+    <string name="fact_android_health">Zustand %%, laut Android</string>
+    <string name="fact_based_on">Grundlage</string>
+    <string name="fact_capacity">Kapazität</string>
+    <string name="fact_condition">Status, laut Android</string>
+    <string name="fact_cycles">Ladezyklen</string>
+    <string name="fact_range">Bereich</string>
+    <string name="fact_trend">Verlauf</string>
+
+    <!-- first -->
+    <string name="first_reading_hint">Der erste Messwert dauert einen Moment</string>
+
+    <!-- export -->
+    <string name="export_failed">Der Export wurde nicht gespeichert. Wähle einen anderen Ort.</string>
+    <string name="export_saved">Export gespeichert</string>
 
     <!-- full -->
-    <string name="full_charge_label">Vollladung</string>
 
     <!-- health -->
-    <string name="health_approx_percent">~%1$s%%</string>
-    <string name="health_based_on_sessions">Basierend auf %1$s brauchbaren Ladevorgängen</string>
-    <string name="health_capacity_reference">Kapazitätsreferenz: %1$s</string>
-    <string name="health_collecting_data">Daten werden gesammelt</string>
-    <string name="health_current_title">Aktueller Zustand</string>
+    <string name="health_approx_percent">Etwa %1$s%%</string>
+    <string name="health_capacity_title">Akkukapazität</string>
+    <plurals name="health_charges_missed">
+        <item quantity="one">%1$d Ladevorgang verpasst</item>
+        <item quantity="other">%1$d Ladevorgänge verpasst</item>
+    </plurals>
+    <string name="health_counter_implausible">Der Wert des Telefons ist nicht plausibel</string>
+    <string name="health_counter_missing">Dieses Telefon meldet keine Kapazität</string>
     <string name="health_debug_seed_action">Demo-Jahr laden</string>
-    <string name="health_debug_seed_body">Ersetzt gespeicherte Sitzungen durch etwa ein Jahr plausibler Demodaten.</string>
-    <string name="health_debug_seed_title">Debug-Demodaten</string>
-    <string name="health_estimated_capacity">Geschätzte Kapazität</string>
-    <string name="health_estimated_health">Geschätzter Zustand</string>
-    <string name="health_insufficient_body">Der Akkuzustand benötigt %1$s brauchbare Ladevorgänge, bevor er geschätzt werden kann.</string>
-    <string name="health_insufficient_title">Unzureichende Daten</string>
-    <string name="health_likely_range">Wahrscheinlicher Bereich: %1$s - %2$s</string>
-    <string name="health_likely_range_percent">Wahrscheinlicher Bereich: %1$s - %2$s</string>
-    <string name="health_sessions_collected">%1$s von %2$s brauchbaren Ladevorgängen erfasst</string>
-    <string name="health_summary_title">Zustandsübersicht</string>
+    <string name="health_doubt_design_capacity">Kapazität im Neuzustand stimmt vielleicht nicht</string>
+    <string name="health_doubt_wear">Dieses Telefon misst Verschleiß vielleicht nicht</string>
+    <string name="health_level_too_low">Braucht %1$s%% Akkustand oder mehr</string>
+    <string name="health_other_features">Rat, Alarm und Ladevorgänge funktionieren voll</string>
+    <string name="health_range_pending">Nach %1$s Ladevorgängen</string>
+    <string name="health_reading_now">Messwert von jetzt</string>
+    <string name="health_source">Vom Telefon geschätzt</string>
     <string name="health_title">Akkuzustand</string>
-    <string name="health_trend_collecting">Daten werden gesammelt</string>
-    <string name="health_trend_confidence">Basierend auf %1$s brauchbaren Ladevorgängen</string>
-    <string name="health_trend_declining">Rückläufig</string>
-    <string name="health_trend_noisy">Unruhig</string>
-    <string name="health_trend_note">Das Diagramm zeigt Schätzungen aus brauchbaren Ladevorgängen, nicht den exakten Verschleiß.</string>
-    <string name="health_trend_stable">Stabil</string>
-    <string name="health_trend_subtitle">Geschätzte Vollkapazitätspunkte aus brauchbaren Ladevorgängen.</string>
-    <string name="health_trend_title">Akkuzustandsverlauf</string>
+    <string name="health_trend_collecting">Mehr Ladevorgänge nötig</string>
+    <plurals name="health_trend_lower">
+        <item quantity="one">Etwa %1$d%% weniger in %2$d Monat</item>
+        <item quantity="other">Etwa %1$d%% weniger in %2$d Monaten</item>
+    </plurals>
+    <string name="health_trend_noisy">Zu unruhig für eine Aussage</string>
+    <string name="health_trend_stable">Stabil über %1$s Monate</string>
+    <string name="health_trend_title">Verlauf</string>
+    <string name="health_trend_too_few_alike">Zu wenige ähnliche Ladungen</string>
+    <string name="health_verdict_holds_charge">Hält die Ladung gut</string>
+    <string name="health_verdict_worn">Verschlissen</string>
+    <string name="health_about">Etwa</string>
+    <string name="health_action_very_worn">Ein Austausch ist sinnvoll</string>
+    <string name="health_action_worn">Tauschen, wenn er keinen Tag mehr hält</string>
+    <string name="health_design_needed">Nötig für Zustand %%</string>
+    <string name="health_first_estimate">Erste Schätzung</string>
+    <string name="health_from_charges">Aus %1$s Ladevorgängen</string>
+    <string name="health_trend_alike_hint">Er vergleicht Laden bei ähnlichem Stand und ähnlicher Temperatur</string>
+    <string name="health_trend_needs">Nötig sind %1$s Ladevorgänge über %2$s Tage</string>
+    <string name="health_trend_range">Zwischen %1$s und %2$s%%, aus %3$s Ladevorgängen</string>
+    <string name="health_verdict_nearly_worn">Fast verschlissen</string>
+    <string name="health_verdict_very_worn">Stark verschlissen</string>
+    <string name="health_when_new">Im Neuzustand</string>
 
     <!-- info -->
-    <string name="info_capability_hide">Ausblenden</string>
-    <string name="info_capability_show">Anzeigen</string>
-    <string name="info_capability_subtitle">Was dieses Gerät bereitstellen kann</string>
-    <string name="info_capability_summary">%1$s Signale verfügbar</string>
-    <string name="info_capability_title">Gerätefähigkeiten</string>
-    <string name="info_experimental_desc">Experimentelle Messwerte sind standardmäßig deaktiviert. Sie sind nützlich für Forschung, aber nicht für präzise Aussagen zum Akkuzustand.</string>
-    <string name="info_experimental_disabled">Experimentelle Messwerte deaktiviert</string>
-    <string name="info_experimental_title">Experimentelle Messwerte</string>
-    <string name="info_grades_estimated_body">Werte können aus den vorhandenen Ladevorgängen vorhergesagt werden.</string>
-    <string name="info_grades_experimental_body">Experimentelle Werte bleiben klar gekennzeichnet und fließen nicht in Aussagen ein.</string>
-    <string name="info_grades_inferred_body">Abgeleitete Werte kombinieren gemessene Signale mit Modellregeln.</string>
-    <string name="info_grades_measured_body">Gemessene Werte stammen direkt vom Gerät.</string>
+    <string name="info_grades_estimated_body">Aus Messwerten berechnet</string>
+    <string name="info_grades_experimental_body">Stützt keine Aussage</string>
+    <string name="info_grades_inferred_body">Messwerte plus Modellregeln</string>
+    <string name="info_grades_measured_body">Vom Telefon gelesen</string>
     <string name="info_grades_title">Evidenzstufen</string>
     <string name="info_models_charge_body">Hitze und Verweildauer spielen beim Laden des Telefons beide eine Rolle.</string>
     <string name="info_models_charge_title">Lademodell</string>
-    <string name="info_models_session_body">Schwache Ladevorgänge bleiben im Verlauf, fließen aber nicht in den Zustand ein.</string>
-    <string name="info_models_session_title">Sitzungsqualität</string>
+    <string name="info_models_session_body">Ein kleiner, kurzer, heißer oder kabelloser Ladevorgang bleibt in der Liste, zählt aber nicht für den Zustand.</string>
+    <string name="info_models_session_title">Für den Zustand</string>
     <string name="info_models_thermal_body">Höhere Temperatur und längere Verweildauer erhöhen die Belastung beim Laden.</string>
     <string name="info_models_thermal_title">Thermische Belastung</string>
     <string name="info_models_title">Modellregeln</string>
-    <string name="info_subtitle">Was die App liest und wie sie es kennzeichnet.</string>
+    <string name="info_signals_subtitle">Gerade gelesen</string>
+    <string name="info_signals_title">Was dieses Telefon meldet</string>
     <string name="info_title">Info</string>
 
     <!-- language -->
@@ -195,157 +181,202 @@
     <string name="level_label">Stand</string>
 
     <!-- live -->
-    <string name="live_telemetry_subtitle">Aktuelle Messwerte des Geräts</string>
-    <string name="live_telemetry_title">Live-Telemetrie</string>
 
     <!-- menu -->
+    <string name="menu_export_csv">Ladevorgänge exportieren (CSV)</string>
+    <string name="menu_export_json">Alle Daten exportieren (JSON)</string>
     <string name="menu_more">Weitere Optionen</string>
 
     <!-- navigation -->
     <string name="navigation_health">Zustand</string>
     <string name="navigation_info">Info</string>
     <string name="navigation_now">Jetzt</string>
-    <string name="navigation_sessions">Sitzungen</string>
-    <string name="navigation_settings">Einstellungen</string>
+    <string name="navigation_charges">Laden</string>
 
     <!-- no -->
-    <string name="no_active_session_yet">Noch keine aktive Sitzung</string>
-    <string name="no_battery_snapshot_yet">Noch kein Akku-Messwert</string>
 
     <!-- notification -->
-    <string name="notification_channel_charge_target_description">Benachrichtigt, wenn der Ladevorgang das gewählte Ziel erreicht</string>
-    <string name="notification_channel_charge_target_title">Ladeziel-Benachrichtigungen</string>
 
     <!-- now -->
-    <string name="now_details_hide">Details ausblenden</string>
-    <string name="now_details_show">Details anzeigen</string>
-    <string name="now_details_title">Entscheidungsdetails</string>
-    <string name="now_health_title">Zustandsübersicht</string>
-    <string name="now_stress_label">Laderisiko</string>
-
-    <!-- open -->
-    <string name="open_app_while_charging">App während des Ladens öffnen</string>
 
     <!-- recommended -->
-    <string name="recommended_label">Empfohlen</string>
 
     <!-- session -->
-    <string name="session_assessment_incomplete">Unvollständige Sitzung</string>
-    <string name="session_assessment_useful">Brauchbare Sitzung</string>
-    <string name="session_assessment_weak">Schwache Sitzung</string>
-    <string name="session_delta_label">Von %1$s%% auf %2$s%%</string>
-    <string name="session_headline_delta">%1$s gewonnen</string>
-    <string name="session_hint_active">Weiterladen, damit diese Sitzung brauchbar wird</string>
-    <string name="session_hint_incomplete">Der Ladevorgang läuft noch</string>
-    <string name="session_hint_useful">Brauchbar für Zustandsschätzungen</string>
-    <string name="session_quality_active">Aktiv</string>
-    <string name="session_quality_incomplete">Unvollständig</string>
-    <string name="session_quality_useful">Brauchbar</string>
-    <string name="session_quality_weak">Schwach</string>
-    <string name="session_source_ac">Netzteil</string>
-    <string name="session_source_dock">Dock</string>
-    <string name="session_source_unknown">Unbekannt</string>
-    <string name="session_source_usb">USB</string>
-    <string name="session_source_wireless">Kabellos</string>
-    <string name="session_temperature_title">Max %1$s°C</string>
-    <string name="session_temperature_with_average">Max %1$s°C, Ø %2$s°C</string>
-    <string name="session_time_above_85">%1$s über 85%%</string>
-    <string name="session_time_above_90">%1$s über 90%%</string>
-    <string name="session_time_range">%1$s</string>
 
     <!-- sessions -->
-    <string name="sessions_active">Wird geladen</string>
-    <string name="sessions_empty_hint">Lade bei geöffneter App, um den Akkuverlauf aufzubauen.</string>
-    <string name="sessions_empty_title">Noch keine Sitzungen</string>
-    <string name="sessions_incomplete">Unvollständig</string>
-    <string name="sessions_recent_note">Zeigt die neuesten %1$s von %2$s Sitzungen</string>
-    <string name="sessions_search_empty_hint">Versuche eine Quelle, ein Datum, eine Temperatur oder eine Qualitätsstufe</string>
-    <string name="sessions_search_empty_title">Keine passenden Sitzungen</string>
-    <string name="sessions_search_hint">Sitzungen durchsuchen</string>
-    <string name="sessions_search_label">Suche</string>
-    <string name="sessions_subtitle">Letzte Ladevorgänge und Belege</string>
-    <string name="sessions_title">Sitzungen</string>
-    <string name="sessions_useful">Brauchbar</string>
-    <string name="sessions_weak">Schwach</string>
 
     <!-- settings -->
-    <string name="settings_design_description">Optionale Referenz zur Umrechnung des Zustands in Prozent.</string>
-    <string name="settings_design_label">Referenzkapazität</string>
-    <string name="settings_design_placeholder">z. B. 5000</string>
-    <string name="settings_design_supporting">Leer lassen, wenn die ursprüngliche Kapazität nicht bekannt ist.</string>
-    <string name="settings_design_title">Nennkapazität</string>
-    <string name="settings_experimental_description">Optionale Messwerte für Forschung oder Fehlersuche.</string>
-    <string name="settings_experimental_title">Experimentelle Messwerte</string>
-    <string name="settings_experimental_toggle">Experimentelle Messwerte aktivieren</string>
+    <string name="settings_design_label">Kapazität in mAh</string>
+    <string name="settings_design_title">Kapazität im Neuzustand</string>
     <string name="settings_language_title">Sprache</string>
     <string name="settings_quick_picker_description">Änderungen werden sofort übernommen</string>
     <string name="settings_quick_settings_label">Schnelleinstellungen</string>
-    <string name="settings_subtitle">Lege fest, wie Battery Lumen aussieht.</string>
-    <string name="settings_target_description">Lege den Ladestand fest, der eine Benachrichtigung auslösen soll.</string>
-    <string name="settings_target_title">Ladeziel</string>
+    <string name="settings_recording_blocked">Blockiert: „Nicht eingeschränkt“ nötig</string>
+    <string name="settings_recording_may_stop">„Nicht eingeschränkt“ hält sie aktiv</string>
+    <string name="settings_recording_missed">Verpasst: „Nicht eingeschränkt“ nötig</string>
+    <string name="settings_recording_off">Kein Alarm bei geschlossener App</string>
+    <string name="settings_recording_safe">Läuft auch bei geschlossener App</string>
+    <string name="settings_recording_switch">Ladevorgänge aufzeichnen</string>
+    <string name="settings_recording_title">Aufzeichnung im Hintergrund</string>
     <string name="settings_temperature_celsius">Celsius</string>
-    <string name="settings_temperature_description">Lege fest, wie Temperaturen angezeigt werden.</string>
     <string name="settings_temperature_fahrenheit">Fahrenheit</string>
-    <string name="settings_temperature_preview">Vorschau: %1$s</string>
     <string name="settings_temperature_title">Temperatureinheit</string>
     <string name="settings_theme_dark">Dunkel</string>
-    <string name="settings_theme_description">Wähle das Design, das am besten passt.</string>
     <string name="settings_theme_light">Hell</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_title">Design</string>
     <string name="settings_title">Einstellungen</string>
-    <string name="settings_toggle_off">Aus</string>
-    <string name="settings_toggle_on">Ein</string>
+    <string name="settings_alarm_sound">Alarmton</string>
+    <string name="settings_alarm_title">Alarm und Warnungen</string>
+    <string name="settings_design_error">%1$,d bis %2$,d mAh eingeben</string>
+    <string name="settings_design_hint">Im Datenblatt des Telefons</string>
+    <string name="settings_heat_near_full">Auch wenn lange warm und fast voll</string>
+    <string name="settings_heat_switch">Bei Hitze warnen</string>
+
+    <!-- signal -->
+    <string name="signal_charge_counter">Ladezähler</string>
+    <string name="signal_implausible">Nicht plausibel</string>
+    <string name="signal_loss_android_health">Nur System-Apps können ihn lesen</string>
+    <string name="signal_loss_charge_counter">Keine Kapazitätsangabe auf diesem Telefon</string>
+    <string name="signal_loss_current">Zeit bis zum Ziel nutzt nur den Stand</string>
+    <string name="signal_loss_cycle_count">Das Alter des Akkus bleibt unbekannt</string>
+    <string name="signal_loss_temperature">Der Rat nutzt nur den Akkustand</string>
+    <string name="signal_missing">Nicht gemeldet</string>
 
     <!-- source -->
-    <string name="source_charging_label">Stromquelle</string>
-    <string name="source_label">Quelle</string>
 
     <!-- state -->
-    <string name="state_label">Status</string>
 
     <!-- stored -->
-    <string name="stored_only_label">Nur gespeichert</string>
 
     <!-- stress -->
     <string name="stress_excellent">Ausgezeichnet</string>
     <string name="stress_good">Gut</string>
-    <string name="stress_high">Hohes Risiko</string>
-    <string name="stress_normal">Normal</string>
-    <string name="stress_severe">Schweres Risiko</string>
+    <string name="stress_high">Hohe Belastung</string>
+    <string name="stress_normal">OK</string>
+    <string name="stress_severe">Sehr hohe Belastung</string>
 
     <!-- target -->
-    <string name="target_guidance_note">Benachrichtigungen folgen dem gewählten Stopppunkt, während die App das Laden beobachtet.</string>
-    <string name="target_label">Ziel</string>
+    <string name="target_passed_title">%1$s%% überschritten</string>
     <string name="target_reached_body">Akku steht bei %1$s%%</string>
-    <string name="target_reached_snackbar">Ziel bei %1$s%% erreicht</string>
-    <string name="target_reached_title">Ziel erreicht</string>
-    <string name="target_timing_wait">Auf ausreichende Ladedaten warten</string>
+    <string name="target_reached_snackbar">Alarm: %1$s%% erreicht</string>
+    <string name="target_reached_title">%1$s%% erreicht</string>
 
     <!-- temperature -->
     <string name="temperature_label">Temperatur</string>
+    <string name="temperature_hot_at">Heiß, %1$s</string>
+    <string name="temperature_hot_from">Heiß ab %1$s</string>
+    <string name="temperature_missing">Keine Temperatur gemeldet</string>
+    <string name="temperature_very_hot_at">Sehr heiß, %1$s</string>
 
     <!-- time -->
-    <string name="time_estimate_confidence_label">Vertrauen der Zeitschätzung</string>
-    <string name="time_to_target_label">Zeit bis zum Ziel</string>
 
     <!-- useful -->
-    <string name="useful_label">Brauchbar</string>
 
     <!-- value -->
-    <string name="value_delta_percent">+%1$s%%</string>
-    <string name="value_mah">%1$s mAh</string>
-    <string name="value_min_short">~%1$s Min.</string>
-    <string name="value_mv">%1$s mV</string>
+    <string name="value_about">etwa %1$s</string>
+    <string name="value_duration_hours_minutes">%1$s Std. %2$s Min.</string>
+    <string name="value_duration_minutes">%1$s Min.</string>
+    <string name="value_count">%1$,d</string>
+    <string name="value_ma">%1$,d mA</string>
+    <string name="value_mah">%1$,d mAh</string>
+    <string name="value_mah_range">%1$,d bis %2$,d mAh</string>
+    <string name="value_mv">%1$,d mV</string>
     <string name="value_na">Nicht verfügbar</string>
     <string name="value_percent">%1$s%%</string>
-    <string name="value_temp_c">%1$s°C</string>
-    <string name="value_temp_f">%1$s°F</string>
-    <string name="value_ua">%1$s µA</string>
+    <string name="value_percent_range">%1$s bis %2$s%%</string>
+    <string name="value_degrees">%1$.1f°</string>
+    <string name="value_temp_c">%1$.1f\u00A0°C</string>
+    <string name="value_temp_f">%1$.1f\u00A0°F</string>
+    <string name="value_duration_hours">%1$s Std.</string>
+    <string name="value_limit_c">%1$s\u00A0°C</string>
+    <string name="value_limit_f">%1$s\u00A0°F</string>
+    <string name="value_pair">%1$s, %2$s</string>
 
     <!-- voltage -->
     <string name="voltage_label">Spannung</string>
 
     <!-- waiting -->
     <string name="waiting_for_battery_data">Warte auf Akkudaten</string>
+    <string name="alarm_at">Alarm bei</string>
+    <string name="alarm_did_not_ring">Nicht geklingelt</string>
+    <string name="alarm_notifications_off">Benachrichtigungen aus</string>
+    <string name="alarm_passed">Schon erreicht</string>
+    <string name="alarm_rang_at">Klingelte um %1$s</string>
+    <string name="alarm_recording_off">Aus, wenn App zu ist</string>
+    <string name="alarm_restricted">Android blockiert ihn</string>
+    <string name="alarm_title">Alarm</string>
+    <string name="charge_average">Mittelwert</string>
+    <string name="charge_charts_kept">Kurven bleiben %1$s Tage erhalten</string>
+    <string name="charge_charts_missing">Für diesen Ladevorgang gibt es keine Messwerte</string>
+    <string name="charge_day_since">%1$s seit %2$s</string>
+    <string name="charge_duration_on">%1$s %2$s</string>
+    <string name="charge_flaw_gain">Plus unter %1$s%%</string>
+    <string name="charge_flaw_hot">ab %1$s</string>
+    <string name="charge_flaw_implausible">Zähler passt nicht</string>
+    <string name="charge_flaw_incomplete">nicht vollständig</string>
+    <string name="charge_flaw_no_counter">kein Ladezähler</string>
+    <string name="charge_flaw_readings">nur ein Messwert</string>
+    <string name="charge_flaw_short">unter %1$s Min.</string>
+    <string name="charge_flaw_wireless">kabellos</string>
+    <string name="charge_from_to">%1$s%% bis %2$s%%</string>
+    <string name="charge_hottest">Höchstwert</string>
+    <string name="charge_last">Letzter Ladevorgang</string>
+    <string name="charge_near_full">Über 90%%</string>
+    <string name="charge_readings">Messwerte</string>
+    <string name="charge_readings_apart">%1$s, höchstens %2$s Abstand</string>
+    <string name="charge_readings_close">%1$s, im Sekundenabstand</string>
+    <string name="charge_since">Seit %1$s</string>
+    <string name="charge_this">Dieser Ladevorgang</string>
+    <string name="charge_time_above_85">Ab 85%%</string>
+    <string name="charge_time_hot">Ab %1$s</string>
+    <string name="charge_title">Ladevorgang</string>
+    <string name="charge_use">Für den Zustand</string>
+    <string name="charge_use_not">Nicht genutzt, %1$s</string>
+    <string name="charge_use_running">Braucht ein Plus von %1$s%%</string>
+    <string name="charge_use_used">Genutzt</string>
+    <plurals name="charge_count">
+        <item quantity="one">%1$d Ladevorgang</item>
+        <item quantity="other">%1$d Ladevorgänge</item>
+    </plurals>
+    <string name="charger_ac">am Netzteil</string>
+    <string name="charger_dock">im Dock</string>
+    <string name="charger_unknown">am Ladegerät</string>
+    <string name="charger_usb">am USB-Anschluss</string>
+    <string name="charger_wireless">auf kabellosem Ladegerät</string>
+    <string name="charges_empty_hint">Lade das Telefon, um den ersten aufzuzeichnen</string>
+    <string name="charges_empty_title">Noch keine Ladevorgänge</string>
+    <string name="charges_none_hot">Keine heißen Ladevorgänge</string>
+    <string name="charges_none_used">Noch kein Ladevorgang für den Zustand</string>
+    <string name="day_no_charge">nicht geladen</string>
+    <string name="day_today">Heute</string>
+    <string name="day_yesterday">Gestern</string>
+    <string name="days_none_hot">Keine heißen Tage</string>
+    <string name="days_subtitle">Heißester Moment je Tag</string>
+    <string name="days_title">Letzte %1$s Tage</string>
+    <plurals name="days_hot">
+        <item quantity="one">%1$d heißer Tag</item>
+        <item quantity="other">%1$d heiße Tage</item>
+    </plurals>
+    <string name="filter_hot">Heiß</string>
+    <string name="filter_used">Für den Zustand</string>
+    <string name="graph_hot">Heiß</string>
+    <string name="graph_new">Neu</string>
+    <string name="graph_one_charge">Ein Ladevorgang</string>
+    <string name="graph_one_charge_mah">Ein Ladevorgang, in mAh</string>
+    <string name="graph_worn">Alt</string>
+    <string name="heat_warning_hot_title">Akku ist heiß: %1$s</string>
+    <string name="heat_warning_near_full_title">Akku ist lange warm und fast voll</string>
+    <string name="heat_warning_very_hot_title">Akku ist sehr heiß: %1$s</string>
+    <string name="month_title">Zu einem Monat</string>
+    <string name="notification_channel_alarm_description">Klingelt, wenn der Akku den gewählten Stand erreicht</string>
+    <string name="notification_channel_alarm_title">Ladealarm</string>
+    <string name="notification_channel_heat_description">Warnt, wenn der Akku beim Laden heiß wird</string>
+    <string name="notification_channel_heat_title">Hitzewarnungen</string>
+    <string name="now_recording_note">Zeichnet das Laden auf, nur auf diesem Telefon</string>
+    <string name="now_waiting">Warten</string>
+    <string name="time_left">in etwa %1$s</string>
+    <string name="time_now">Jetzt</string>
+    <string name="today_title">Heute geladen</string>
+    <string name="unit_mah">mAh</string>
 </resources>
