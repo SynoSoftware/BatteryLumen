@@ -212,6 +212,9 @@ class BatteryViewModel(
         }
     }
 
+    /** Read from the database, because [uiState] shows no charges until they are loaded. */
+    suspend fun countCharges(): Int = sessionRepository.countSessions()
+
     fun seedDebugSessions() {
         viewModelScope.launch {
             sessionRepository.seedDebugSessions()

@@ -23,6 +23,10 @@
     <string name="action_back">Back</string>
     <string name="action_open_alarm_sound">Open Android\'s sound page for the alarm</string>
     <string name="action_set">Set</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_delete_charges">Delete your charges and load the demo year</string>
+    <string name="action_keep_charges">Cancel and keep your charges</string>
 
     <!-- battery use: Android's own names for the choices -->
     <string name="battery_use_label">Battery use</string>
@@ -122,6 +126,11 @@
     <string name="health_counter_implausible">The phone\'s figure is not plausible</string>
     <string name="health_counter_missing">This phone gives no capacity</string>
     <string name="health_debug_seed_action">Load demo year</string>
+    <string name="demo_year_question">Load demo year?</string>
+    <plurals name="demo_year_deletes">
+        <item quantity="one">Deletes your %1$,d charge</item>
+        <item quantity="other">Deletes your %1$,d charges</item>
+    </plurals>
     <string name="health_doubt_design_capacity">Capacity when new may be wrong</string>
     <string name="health_doubt_wear">This phone may not track wear</string>
     <string name="health_level_too_low">Needs a level of %1$s%% or more</string>

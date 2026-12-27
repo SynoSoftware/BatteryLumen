@@ -20,6 +20,9 @@ interface ChargeSessionDao {
     @Query("SELECT * FROM charge_sessions ORDER BY startedAtMs DESC")
     suspend fun allSessions(): List<ChargeSessionEntity>
 
+    @Query("SELECT COUNT(*) FROM charge_sessions")
+    suspend fun countSessions(): Int
+
     @Query("SELECT * FROM charge_samples ORDER BY sessionId, timeMs")
     suspend fun allSamples(): List<ChargeSampleEntity>
 

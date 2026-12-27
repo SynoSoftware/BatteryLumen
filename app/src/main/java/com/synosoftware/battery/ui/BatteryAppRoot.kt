@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -29,7 +30,11 @@ import com.synosoftware.battery.data.export.ExportFormat
 import com.synosoftware.battery.data.preferences.AppLanguage
 import com.synosoftware.battery.data.preferences.ThemeMode
 import com.synosoftware.battery.gaugelog.GaugeLogMenuItems
+import com.synosoftware.battery.ui.components.AppButton
+import com.synosoftware.battery.ui.components.CardTitle
 import com.synosoftware.battery.ui.components.LucideIcon
+import com.synosoftware.battery.ui.components.StatusLine
+import com.synosoftware.battery.ui.components.StatusTone
 import com.synosoftware.battery.ui.model.BatteryEvent
 import com.synosoftware.battery.ui.model.BatteryTab
 import com.synosoftware.battery.ui.model.BatteryUiState
@@ -88,6 +93,8 @@ fun BatteryAppRoot(
         val shownCharge = entry?.takeIf { currentRoute == chargeRoute }?.arguments?.getString(CHARGE_ID)
             ?.let { state.charge(it.toLong()) }
         var activeQuickSetting by rememberSaveable { mutableStateOf<QuickSetting?>(null) }
+        // The number of charges the demo year would delete, while the app asks about it.
+        var chargesAtRisk by rememberSaveable { mutableStateOf<Int?>(null) }
         // One save dialog per format: the system dialog takes the file type when it is made.
         val exportDialogs = ExportFormat.entries.associateWith { format ->
             rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mimeType)) { destination ->
@@ -134,7 +141,16 @@ fun BatteryAppRoot(
                         currentThemeMode = preferences.themeMode,
                         currentLanguage = preferences.language,
                         onSettingsOpen = { openSettings(SettingsCard.entries.first()) },
-                        onSeedDemoData = viewModel::seedDebugSessions,
+                        onSeedDemoData = {
+                            scope.launch {
+                                val count = viewModel.countCharges()
+                                if (count == 0) {
+                                    viewModel.seedDebugSessions()
+                                } else {
+                                    chargesAtRisk = count
+                                }
+                            }
+                        },
                         onExport = { format -> exportDialogs.getValue(format).launch(format.fileName) },
                         onOpenQuickSetting = { setting -> activeQuickSetting = setting },
                     )
@@ -220,6 +236,17 @@ fun BatteryAppRoot(
             )
 
             null -> Unit
+        }
+
+        chargesAtRisk?.let { count ->
+            DemoYearSheet(
+                chargeCount = count,
+                onDelete = {
+                    chargesAtRisk = null
+                    viewModel.seedDebugSessions()
+                },
+                onDismiss = { chargesAtRisk = null },
+            )
         }
     }
 }
@@ -519,6 +546,42 @@ private fun <T> QuickSettingSheet(
                         label = optionLabel(option),
                         selected = isSelected(option),
                         onClick = { onSelect(option) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Asks before the demo year takes the place of the recorded charges. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DemoYearSheet(chargeCount: Int, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Localized(context) {
+            Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+                CardTitle(T(R.string.demo_year_question))
+                StatusLine(
+                    text = pluralStringResource(R.plurals.demo_year_deletes, chargeCount, chargeCount),
+                    tone = StatusTone.CAUTION,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppButton(
+                        label = T(R.string.action_cancel),
+                        iconRes = R.drawable.lucide_x,
+                        description = T(R.string.action_keep_charges),
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    )
+                    AppButton(
+                        label = T(R.string.action_delete),
+                        iconRes = R.drawable.lucide_trash_2,
+                        description = T(R.string.action_delete_charges),
+                        onClick = onDelete,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        destroys = true,
                     )
                 }
             }

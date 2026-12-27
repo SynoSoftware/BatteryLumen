@@ -53,6 +53,9 @@ class ChargeSessionRepository(
         }
     }
 
+    suspend fun countSessions(): Int = dao.countSessions()
+
+    /** Replaces every stored session with a year of made-up ones. */
     suspend fun seedDebugSessions() = database.withTransaction {
         dao.deleteAllSamples()
         dao.deleteAll()

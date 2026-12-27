@@ -23,6 +23,10 @@
     <string name="action_back">Voltar</string>
     <string name="action_open_alarm_sound">Abrir a página do Android para o som do alarme</string>
     <string name="action_set">Definir</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_delete">Excluir</string>
+    <string name="action_delete_charges">Excluir suas cargas e carregar o ano de demonstração</string>
+    <string name="action_keep_charges">Cancelar e manter suas cargas</string>
 
     <!-- battery use: Android's own names for the choices -->
     <string name="battery_use_label">Bateria</string>
@@ -123,6 +127,12 @@
     <string name="health_counter_implausible">O valor do telefone não é plausível</string>
     <string name="health_counter_missing">Este telefone não informa a capacidade</string>
     <string name="health_debug_seed_action">Carregar ano de demonstração</string>
+    <string name="demo_year_question">Carregar ano de demonstração?</string>
+    <plurals name="demo_year_deletes">
+        <item quantity="one">Exclui sua %1$,d carga</item>
+        <item quantity="many">Exclui suas %1$,d cargas</item>
+        <item quantity="other">Exclui suas %1$,d cargas</item>
+    </plurals>
     <string name="health_doubt_design_capacity">A capacidade quando nova pode estar errada</string>
     <string name="health_doubt_wear">Este telefone pode não medir o desgaste</string>
     <string name="health_level_too_low">Precisa de nível de %1$s%% ou mais</string>

@@ -23,6 +23,10 @@
     <string name="action_back">Zurück</string>
     <string name="action_open_alarm_sound">Android-Seite für den Alarmton öffnen</string>
     <string name="action_set">Festlegen</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_delete_charges">Deine Ladevorgänge löschen und das Demo-Jahr laden</string>
+    <string name="action_keep_charges">Abbrechen und deine Ladevorgänge behalten</string>
 
     <!-- battery use: Android's own names for the choices -->
     <string name="battery_use_label">Akku</string>
@@ -122,6 +126,11 @@
     <string name="health_counter_implausible">Der Wert des Telefons ist nicht plausibel</string>
     <string name="health_counter_missing">Dieses Telefon meldet keine Kapazität</string>
     <string name="health_debug_seed_action">Demo-Jahr laden</string>
+    <string name="demo_year_question">Demo-Jahr laden?</string>
+    <plurals name="demo_year_deletes">
+        <item quantity="one">Löscht deinen %1$,d Ladevorgang</item>
+        <item quantity="other">Löscht deine %1$,d Ladevorgänge</item>
+    </plurals>
     <string name="health_doubt_design_capacity">Kapazität im Neuzustand stimmt vielleicht nicht</string>
     <string name="health_doubt_wear">Dieses Telefon misst Verschleiß vielleicht nicht</string>
     <string name="health_level_too_low">Braucht %1$s%% Akkustand oder mehr</string>

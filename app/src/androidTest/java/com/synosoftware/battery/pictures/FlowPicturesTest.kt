@@ -80,6 +80,11 @@ class FlowPicturesTest {
         openMenu()
         picture("menu")
         pressText(R.string.health_debug_seed_action)
+        // The emulator is on its charger from the start, so one charge is recorded already.
+        waitForText(R.string.demo_year_question)
+        Thread.sleep(500)
+        picture("demo-year-question")
+        press(R.string.action_delete_charges)
         waitForText(R.string.health_trend_title)
         Thread.sleep(1_500)
         picture("health-with-demo-year")

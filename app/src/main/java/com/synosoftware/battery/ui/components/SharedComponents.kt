@@ -3,6 +3,10 @@ package com.synosoftware.battery.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,6 +25,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text as AppText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,7 +139,10 @@ fun IconBadge(
     }
 }
 
-/** The neutral button of the app: one word after its icon. [description] says what the word leaves out. */
+/**
+ * The neutral button of the app: one word after its icon. [description] says what the word leaves
+ * out. A button that [destroys] data turns red while it is touched or has the focus.
+ */
 @Composable
 fun AppButton(
     label: String,
@@ -141,15 +150,23 @@ fun AppButton(
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    destroys: Boolean = false,
 ) {
+    val interactions = remember { MutableInteractionSource() }
+    val isPressed by interactions.collectIsPressedAsState()
+    val isHovered by interactions.collectIsHoveredAsState()
+    val isFocused by interactions.collectIsFocusedAsState()
+    val warns = destroys && (isPressed || isHovered || isFocused)
+    val scheme = MaterialTheme.colorScheme
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = description },
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = if (warns) scheme.errorContainer else scheme.surfaceContainerHigh,
+            contentColor = if (warns) scheme.onErrorContainer else scheme.onSurface,
         ),
         border = null,
+        interactionSource = interactions,
         contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
     ) {
         LucideIcon(resId = iconRes, contentDescription = null, modifier = Modifier.size(20.dp))

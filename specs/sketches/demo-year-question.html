@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Demo year question</title></head><body>
+<!-- The owner opens the More menu of the test build to fill the app with sample data, and must not lose recorded charges by a tap. -->
+<style>
+.dq,.dq button{font-family:Roboto,"Segoe UI",system-ui,sans-serif!important}.dq *{box-sizing:border-box}
+.dq-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.dq-bar button{font-size:13px!important;line-height:20px!important;padding:6px 12px!important;border-radius:999px!important;border:1px solid #8fa3a0!important;background:transparent!important;color:inherit!important;cursor:pointer}
+.dq-bar button[aria-pressed=true]{background:#006B5F!important;color:#fff!important;border-color:#006B5F!important}
+.dq-pair{display:flex;gap:16px;flex-wrap:wrap}
+.dq-ph{--bg:#F3F8F8;--card:#fff;--lift:#E3ECEB;--on:#0B1326;--soft:#465467;--line:#CBD8D6;--cau:#B46A00;--bad:#FFDAD6;--onbad:#93000A;position:relative;width:324px;height:560px;border-radius:32px;overflow:hidden;background:var(--bg);color:var(--on);border:1px solid var(--line);font-size:14px;line-height:20px}
+.dq-dk{--bg:#070D1B;--card:#121A2C;--lift:#1F2A40;--on:#E8EEF4;--soft:#A9B7C6;--line:#26324A;--cau:#FFB875;--bad:#93000A;--onbad:#FFDAD6}
+.dq svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.dq-top{display:flex;align-items:center;padding:16px 12px 8px 20px;font-size:16px;line-height:24px;font-weight:500}.dq-top span{flex:1}
+.dq-more{width:40px;height:40px;border:0!important;background:none!important;color:var(--on)!important;padding:0!important;display:grid;place-items:center;cursor:pointer}
+.dq-list{margin:0 16px;background:var(--card);border-radius:24px;padding:4px 16px}
+.dq-it{min-height:64px;display:flex;flex-direction:column;justify-content:center}.dq-it+.dq-it{border-top:1px solid var(--line)}
+.dq-it b{font-size:16px;line-height:24px;font-weight:500}.dq-it small{font-size:12px;line-height:16px;color:var(--soft)}
+.dq-menu{position:absolute;right:12px;top:56px;width:240px;padding:8px 0;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(4,10,22,.35);z-index:3}
+.dq-menu div{min-height:48px;padding:0 16px;display:flex;align-items:center}.dq-menu .dq-go{cursor:pointer}.dq-menu .dq-go:hover{background:var(--lift)}.dq-menu hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+.dq-scrim{position:absolute;inset:0;background:rgba(4,10,22,.6);z-index:3}
+.dq-up{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:28px 28px 0 0;padding:12px 24px 24px;z-index:4}
+.dq-grip{width:32px;height:4px;border-radius:2px;background:var(--soft);opacity:.5;margin:0 auto 20px}
+.dq-ti{font-size:18px;line-height:24px;font-weight:500}
+.dq-wa{display:flex;align-items:center;gap:8px;margin:12px 0 24px;white-space:nowrap}.dq-wa svg{color:var(--cau)}
+.dq-bt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dq-bt button{font-size:14px!important;line-height:20px!important;font-weight:500!important;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:999px!important;border:0!important;background:var(--lift)!important;color:var(--on)!important;cursor:pointer}
+.dq-bt .dq-del:hover,.dq-bt .dq-del:focus-visible,.dq-bt .dq-del:active{background:var(--bad)!important;color:var(--onbad)!important}
+.dq-notes{font-size:13px;line-height:20px;margin-top:16px}.dq-notes ol,.dq-notes ul{margin:0 0 8px;padding-left:20px}
+</style>
+<div class="dq"><div class="dq-bar" id="dq-bar"></div><div class="dq-pair" id="dq-pair"></div>
+<div class="dq-notes"><b>What changes</b><ol><li>"Load demo year" opens this question when charges are recorded.</li><li>The line names how many charges are lost.</li><li>Delete replaces them with the demo year. Cancel, Back or a tap outside changes nothing.</li><li>With no charge recorded, the demo year loads at once, because nothing can be lost.</li><li>The menu is drawn shorter than it is. Nothing else in it changes.</li></ol>
+<b>Ideas not chosen</b><ul><li>A dialog in the middle of the screen: the app asks everything in a bottom sheet.</li><li>A second tap on the same menu item: a double tap would delete the charges.</li></ul></div></div>
+<script>(()=>{
+const I={more:'<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',warn:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',del:'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>'};
+const i=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const T={en:{t:'Charges',m:['Settings','Export charges (CSV)','Export all data (JSON)','Load demo year'],q:'Load demo year?',w:'Deletes your 1,204 charges',c:'Cancel',d:'Delete'},de:{t:'Ladevorgänge',m:['Einstellungen','Ladevorgänge (CSV)','Alle Daten (JSON)','Demo-Jahr laden'],q:'Demo-Jahr laden?',w:'Löscht deine 1.204 Ladevorgänge',c:'Abbrechen',d:'Löschen'}};
+let s=new URLSearchParams(location.search).get('state')||'Question';
+const states=['Menu','Question','German','After Delete'];
+const phone=k=>{const t=T[s==='German'?'de':'en'],rows=s==='After Delete'?[['38% to 85%','46 min'],['24% to 90%','1 h 12 min'],['41% to 100%','1 h 25 min']]:[['31% to 86%','55 min'],['47% to 85%','40 min'],['22% to 100%','1 h 38 min'],['52% to 85%','34 min']];
+return `<div class="dq-ph ${k}"><div class="dq-top"><span>${t.t}</span><button class="dq-more" data-s="Menu" aria-label="More">${i('more')}</button></div><div class="dq-list">${rows.map(r=>`<div class="dq-it"><b>${s==='German'?r[0].replace('to','bis').replaceAll('%',' %'):r[0]}</b><small>${r[1]}</small></div>`).join('')}</div>`
++(s==='Menu'?`<div class="dq-menu"><div>${t.m[0]}</div><hr><div>${t.m[1]}</div><div>${t.m[2]}</div><hr><div class="dq-go" data-s="Question">${t.m[3]}</div></div>`:'')
++(s==='Question'||s==='German'?`<div class="dq-scrim" data-s="Closed"></div><div class="dq-up"><div class="dq-grip"></div><div class="dq-ti">${t.q}</div><div class="dq-wa">${i('warn')}<span>${t.w}</span></div><div class="dq-bt"><button data-s="Closed">${i('x')}${t.c}</button><button class="dq-del" data-s="After Delete">${i('del')}${t.d}</button></div></div>`:'')+`</div>`};
+const draw=()=>{document.getElementById('dq-bar').innerHTML=states.map(n=>`<button data-s="${n}" aria-pressed="${n===s}">${n}</button>`).join('')+'<button id="dq-open">Open in browser</button>';
+document.getElementById('dq-pair').innerHTML=phone('')+phone('dq-dk');
+document.querySelectorAll('.dq [data-s]').forEach(e=>e.onclick=()=>{s=e.dataset.s;draw()});
+document.getElementById('dq-open').onclick=()=>window.sendPrompt&&sendPrompt('Open the demo question sketch in the browser pane')};draw()})()</script>
+</body></html>
