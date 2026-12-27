@@ -1,12 +1,13 @@
 package com.synosoftware.battery.data.preferences
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import androidx.datastore.preferences.core.Preferences
+import com.synosoftware.battery.data.toEnumOr
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -30,13 +31,25 @@ enum class AppLanguage(val tag: String) {
     FRENCH("fr"),
 }
 
+/** The levels at which the alarm can ring. One press moves it by [TARGET_STEP_PERCENT]. */
+val TARGET_PERCENTS = 50..100
+const val TARGET_STEP_PERCENT = 5
+
 data class UserPreferences(
     val targetChargePercent: Int = 85,
+    /** Null when the user gave none; a stored value is always above zero. */
     val designCapacityMah: Int? = null,
-    val experimentalMetricsEnabled: Boolean = false,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.ENGLISH,
+    val recordsInBackground: Boolean = true,
+    /** Off until the person turns it on: a warning nobody asked for is noise. */
+    val warnsAboutHeat: Boolean = false,
+    /**
+     * True once the person closed the first-start note about recording. It is also true before
+     * the stored settings are read, so the note never shows for a moment and goes again.
+     */
+    val recordingNoteRead: Boolean = true,
 )
 
 class SettingsRepository(
@@ -44,18 +57,21 @@ class SettingsRepository(
 ) {
     private val targetKey = intPreferencesKey("target_charge_percent")
     private val designCapacityKey = intPreferencesKey("design_capacity_mah")
-    private val experimentalKey = booleanPreferencesKey("experimental_metrics_enabled")
     private val temperatureUnitKey = stringPreferencesKey("temperature_unit")
     private val themeModeKey = stringPreferencesKey("theme_mode")
     private val languageKey = stringPreferencesKey("app_language")
+    private val recordsInBackgroundKey = booleanPreferencesKey("records_in_background")
+    private val warnsAboutHeatKey = booleanPreferencesKey("warns_about_heat")
+    private val recordingNoteReadKey = booleanPreferencesKey("recording_note_read")
 
     val preferences: Flow<UserPreferences> = context.userPreferencesDataStore.data.map { prefs ->
         prefs.toUserPreferences()
     }
 
-    suspend fun setTargetChargePercent(percent: Int) {
+    /** Moves the target from its stored value, so two quick presses count as two. */
+    suspend fun moveTarget(byPercent: Int) {
         context.userPreferencesDataStore.edit { prefs ->
-            prefs[targetKey] = percent.coerceIn(50, 100)
+            prefs[targetKey] = (prefs.toUserPreferences().targetChargePercent + byPercent).coerceIn(TARGET_PERCENTS)
         }
     }
 
@@ -66,12 +82,6 @@ class SettingsRepository(
             } else {
                 prefs[designCapacityKey] = capacityMah
             }
-        }
-    }
-
-    suspend fun setExperimentalMetricsEnabled(enabled: Boolean) {
-        context.userPreferencesDataStore.edit { prefs ->
-            prefs[experimentalKey] = enabled
         }
     }
 
@@ -93,26 +103,35 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setRecordsInBackground(records: Boolean) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[recordsInBackgroundKey] = records
+        }
+    }
+
+    suspend fun setWarnsAboutHeat(warns: Boolean) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[warnsAboutHeatKey] = warns
+        }
+    }
+
+    suspend fun setRecordingNoteRead() {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[recordingNoteReadKey] = true
+        }
+    }
+
     private fun Preferences.toUserPreferences(): UserPreferences {
-        val targetChargePercent = this[targetKey] ?: 85
-        val designCapacityMah = this[designCapacityKey]
-        val experimentalMetricsEnabled = this[experimentalKey] ?: false
-        val temperatureUnit = runCatching {
-            TemperatureUnit.valueOf(this[temperatureUnitKey] ?: TemperatureUnit.CELSIUS.name)
-        }.getOrDefault(TemperatureUnit.CELSIUS)
-        val themeMode = runCatching {
-            ThemeMode.valueOf(this[themeModeKey] ?: ThemeMode.SYSTEM.name)
-        }.getOrDefault(ThemeMode.SYSTEM)
-        val language = runCatching {
-            AppLanguage.valueOf(this[languageKey] ?: AppLanguage.ENGLISH.name)
-        }.getOrDefault(AppLanguage.ENGLISH)
+        val defaults = UserPreferences()
         return UserPreferences(
-            targetChargePercent = targetChargePercent,
-            designCapacityMah = designCapacityMah,
-            experimentalMetricsEnabled = experimentalMetricsEnabled,
-            temperatureUnit = temperatureUnit,
-            themeMode = themeMode,
-            language = language,
+            targetChargePercent = this[targetKey] ?: defaults.targetChargePercent,
+            designCapacityMah = this[designCapacityKey]?.takeIf { it > 0 },
+            temperatureUnit = this[temperatureUnitKey].toEnumOr(defaults.temperatureUnit),
+            themeMode = this[themeModeKey].toEnumOr(defaults.themeMode),
+            language = this[languageKey].toEnumOr(defaults.language),
+            recordsInBackground = this[recordsInBackgroundKey] ?: defaults.recordsInBackground,
+            warnsAboutHeat = this[warnsAboutHeatKey] ?: defaults.warnsAboutHeat,
+            recordingNoteRead = this[recordingNoteReadKey] ?: false,
         )
     }
 }

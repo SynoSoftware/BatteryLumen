@@ -8,23 +8,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import androidx.test.platform.app.InstrumentationRegistry
-import com.synosoftware.battery.data.session.MIGRATION_3_4
-import com.synosoftware.battery.data.session.MIGRATION_4_5
 
 class BatteryDatabaseMigrationTest {
     @Test
-    fun migrateV1ToV3KeepsSessionRow() = runBlocking {
+    fun migrateV1KeepsSessionRow() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val name = "migration-v1-to-v3"
+        val name = "migration-v1"
         context.deleteDatabase(name)
         createLegacyDatabaseV1(context, name)
 
         val database = Room.databaseBuilder(context, BatteryDatabase::class.java, name)
             .allowMainThreadQueries()
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(*MIGRATIONS)
             .build()
         try {
-            val session = database.chargeSessionDao().observeSessions().first().single()
+            val session = database.chargeSessionDao().observeFinishedSessions().first().single()
             assertEquals(1L, session.id)
             assertEquals(1_000L, session.startedAtMs)
             assertEquals(2_000L, session.lastSeenAtMs)
@@ -48,18 +46,18 @@ class BatteryDatabaseMigrationTest {
     }
 
     @Test
-    fun migrateV2ToV3KeepsSessionRow() = runBlocking {
+    fun migrateV2KeepsSessionRow() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val name = "migration-v2-to-v3"
+        val name = "migration-v2"
         context.deleteDatabase(name)
         createLegacyDatabaseV2(context, name)
 
         val database = Room.databaseBuilder(context, BatteryDatabase::class.java, name)
             .allowMainThreadQueries()
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(*MIGRATIONS)
             .build()
         try {
-            val session = database.chargeSessionDao().observeSessions().first().single()
+            val session = database.chargeSessionDao().observeFinishedSessions().first().single()
             assertEquals(1L, session.id)
             assertEquals(5_000L, session.startedAtMs)
             assertEquals(6_000L, session.lastSeenAtMs)
@@ -83,18 +81,18 @@ class BatteryDatabaseMigrationTest {
     }
 
     @Test
-    fun migrateV3ToV4AddsRawExposureColumns() = runBlocking {
+    fun migrateV3AddsRawExposureColumns() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val name = "migration-v3-to-v4"
+        val name = "migration-v3"
         context.deleteDatabase(name)
         createLegacyDatabaseV3(context, name)
 
         val database = Room.databaseBuilder(context, BatteryDatabase::class.java, name)
             .allowMainThreadQueries()
-            .addMigrations(MIGRATION_3_4)
+            .addMigrations(*MIGRATIONS)
             .build()
         try {
-            val session = database.chargeSessionDao().observeSessions().first().single()
+            val session = database.chargeSessionDao().observeFinishedSessions().first().single()
             assertEquals(1L, session.id)
             assertEquals(0L, session.timeAbove35Sec)
             assertEquals(0L, session.timeAbove40Sec)
@@ -108,21 +106,28 @@ class BatteryDatabaseMigrationTest {
     }
 
     @Test
-    fun migrateV4ToV5AddsCombinedExposureColumns() = runBlocking {
+    fun migrateV4AddsCombinedExposureAndGapColumns() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val name = "migration-v4-to-v5"
+        val name = "migration-v4"
         context.deleteDatabase(name)
         createLegacyDatabaseV4(context, name)
 
         val database = Room.databaseBuilder(context, BatteryDatabase::class.java, name)
             .allowMainThreadQueries()
-            .addMigrations(MIGRATION_4_5)
+            .addMigrations(*MIGRATIONS)
             .build()
         try {
-            val session = database.chargeSessionDao().observeSessions().first().single()
+            val session = database.chargeSessionDao().observeFinishedSessions().first().single()
             assertEquals(1L, session.id)
             assertEquals(0L, session.timeHotAndAbove85Sec)
             assertEquals(0L, session.timeVeryHotAndAbove90Sec)
+            assertEquals(0L, session.longestGapSec)
+            assertEquals(false, session.followsMissedCharge)
+            // The old row says which target it announced, but not whether the alarm rang.
+            assertEquals(85, session.lastNotifiedTargetPercent)
+            assertNull(session.alarmAtMs)
+            assertNull(session.alarmRang)
+            assertEquals(0L, session.timeWarmAndAbove90Sec)
         } finally {
             database.close()
         }

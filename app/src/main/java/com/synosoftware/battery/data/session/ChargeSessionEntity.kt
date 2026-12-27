@@ -2,6 +2,9 @@ package com.synosoftware.battery.data.session
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.synosoftware.battery.domain.ChargingSource
+import com.synosoftware.battery.domain.ChargingState
+import com.synosoftware.battery.domain.SessionStatus
 
 @Entity(tableName = "charge_sessions")
 data class ChargeSessionEntity(
@@ -18,9 +21,9 @@ data class ChargeSessionEntity(
     val currentTemperatureC: Float? = null,
     val maxTemperatureC: Float? = null,
     val averageTemperatureC: Float? = null,
-    val chargingSource: String,
-    val chargingState: String,
-    val status: String,
+    val chargingSource: ChargingSource,
+    val chargingState: ChargingState,
+    val status: SessionStatus,
     val sampleCount: Int,
     val timeAbove85Sec: Long,
     val timeAbove90Sec: Long,
@@ -34,4 +37,10 @@ data class ChargeSessionEntity(
     val timeAbove95Sec: Long = 0L,
     val timeHotAndAbove85Sec: Long = 0L,
     val timeVeryHotAndAbove90Sec: Long = 0L,
+    val longestGapSec: Long = 0L,
+    val followsMissedCharge: Boolean = false,
+    val timeWarmAndAbove90Sec: Long = 0L,
+    /** When the alarm for [lastNotifiedTargetPercent] was due, and whether it rang. */
+    val alarmAtMs: Long? = null,
+    val alarmRang: Boolean? = null,
 )

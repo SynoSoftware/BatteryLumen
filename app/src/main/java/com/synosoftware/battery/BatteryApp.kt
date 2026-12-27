@@ -1,29 +1,35 @@
 package com.synosoftware.battery
 
 import android.app.Application
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import com.synosoftware.battery.data.work.SessionReconciliationWorker
+import com.synosoftware.battery.data.work.ChargeRecordWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class BatteryApp : Application() {
     val container: AppContainer by lazy { AppContainer(this) }
 
+    /** Lives as long as the process, which Android ends without a call. */
+    private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     override fun onCreate() {
         super.onCreate()
-        scheduleReconciliation()
-    }
-
-    private fun scheduleReconciliation() {
-        val request = OneTimeWorkRequestBuilder<SessionReconciliationWorker>().build()
-        WorkManager.getInstance(this).enqueueUniqueWork(
-            RECONCILIATION_WORK_NAME,
-            ExistingWorkPolicy.KEEP,
-            request,
-        )
-    }
-
-    private companion object {
-        const val RECONCILIATION_WORK_NAME = "session_reconciliation"
+        processScope.launch {
+            container.settingsRepository.preferences
+                .map { it.recordsInBackground }
+                .distinctUntilChanged()
+                .collect { records ->
+                    if (records) ChargeRecordWorker.start(this@BatteryApp) else ChargeRecordWorker.stop(this@BatteryApp)
+                }
+        }
+        processScope.launch {
+            container.settingsRepository.preferences
+                .map { it.language }
+                .distinctUntilChanged()
+                .collect { language -> container.notificationManager.createChannels(language) }
+        }
     }
 }

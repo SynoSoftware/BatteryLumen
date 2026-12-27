@@ -109,3 +109,41 @@ internal val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("ALTER TABLE `charge_sessions` ADD COLUMN `timeVeryHotAndAbove90Sec` INTEGER NOT NULL DEFAULT 0")
     }
 }
+
+internal val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // A longest gap of 0 marks the sessions recorded before as monitored: the app
+        // recorded them with its screen open, reading by reading.
+        db.execSQL("ALTER TABLE `charge_sessions` ADD COLUMN `longestGapSec` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `charge_sessions` ADD COLUMN `followsMissedCharge` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `charge_samples` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `sessionId` INTEGER NOT NULL,
+                `timeMs` INTEGER NOT NULL,
+                `levelPercent` INTEGER NOT NULL,
+                `chargeCounterUah` INTEGER,
+                `temperatureC` REAL,
+                `currentUa` INTEGER,
+                `voltageMv` INTEGER
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_charge_samples_sessionId_timeMs` " +
+                "ON `charge_samples` (`sessionId`, `timeMs`)",
+        )
+    }
+}
+
+internal val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `charge_sessions` ADD COLUMN `timeWarmAndAbove90Sec` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `charge_sessions` ADD COLUMN `alarmAtMs` INTEGER")
+        db.execSQL("ALTER TABLE `charge_sessions` ADD COLUMN `alarmRang` INTEGER")
+    }
+}
+
+internal val MIGRATIONS =
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)

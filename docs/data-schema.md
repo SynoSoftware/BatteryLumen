@@ -11,11 +11,22 @@ Stored columns:
 - Heat exposure: `timeAbove35Sec`, `timeAbove40Sec`, `timeAbove43Sec`, `timeAbove45Sec`
 - Charge exposure: `timeAbove80Sec`, `timeAbove85Sec`, `timeAbove90Sec`, `timeAbove95Sec`
 - State: `chargingSource`, `chargingState`, `status`, `sampleCount`, `lastNotifiedTargetPercent`
+- Recording: `longestGapSec`, `followsMissedCharge`
+- Alarm and warnings: `alarmAtMs`, `alarmRang`, `timeWarmAndAbove90Sec`
+- Heat near full: `timeHotAndAbove85Sec`, `timeVeryHotAndAbove90Sec`
 
 `status` uses `ACTIVE`, `COMPLETED`, or `INCOMPLETE`.
 
-Domain code derives stress, quality, confidence, and health display values on read.
+`longestGapSec` is the longest time between two readings of the session. A session with a gap above 2 minutes was sampled, and its times are approximate. `followsMissedCharge` is true when the battery was charged between the session before and this one, with no reading. `alarmAtMs` and `alarmRang` say when the alarm was due and whether Android let it ring; both are null for a charge without one.
 
-`DataStore` keeps `target_charge_percent`, `design_capacity_mah`, `experimental_metrics_enabled`, `temperature_unit`, and `theme_mode`.
+`charge_samples` keeps the readings of each session for 90 days: `sessionId`, `timeMs`, `levelPercent`, `chargeCounterUah`, `temperatureC`, `currentUa`, `voltageMv`. It holds at most one reading per 30 seconds, and always the first reading at each new level.
+
+The export's column names are the list `SESSION_COLUMNS` in `SessionExport.kt`. `EXPORT_SCHEMA_VERSION` rises when a column changes its name or its meaning.
+
+Domain code derives stress, usefulness and health display values on read.
+
+`DataStore` keeps `target_charge_percent`, `design_capacity_mah`, `temperature_unit`, `theme_mode`, `app_language`, `records_in_background`, `warns_about_heat`, and `recording_note_read`.
+
+The cycle count, Android's condition and Android's health percent are shown from the reading now and are not stored.
 
 Health percent is display-only and requires a design-capacity setting.

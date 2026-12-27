@@ -2,14 +2,14 @@ package com.synosoftware.battery
 
 import android.content.Context
 import androidx.room.Room
+import com.synosoftware.battery.data.ChargeRecorder
 import com.synosoftware.battery.data.battery.BatteryMonitor
+import com.synosoftware.battery.data.battery.appAccess
+import com.synosoftware.battery.data.export.DataExporter
 import com.synosoftware.battery.data.notification.ChargingNotificationManager
 import com.synosoftware.battery.data.preferences.SettingsRepository
 import com.synosoftware.battery.data.session.BatteryDatabase
-import com.synosoftware.battery.data.session.MIGRATION_1_2
-import com.synosoftware.battery.data.session.MIGRATION_2_3
-import com.synosoftware.battery.data.session.MIGRATION_3_4
-import com.synosoftware.battery.data.session.MIGRATION_4_5
+import com.synosoftware.battery.data.session.MIGRATIONS
 import com.synosoftware.battery.data.session.ChargeSessionRepository
 import com.synosoftware.battery.domain.BatteryDecisionEngine
 import com.synosoftware.battery.ui.BatteryViewModelFactory
@@ -23,11 +23,11 @@ class AppContainer(context: Context) {
             BatteryDatabase::class.java,
             "battery_lumen.db",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(*MIGRATIONS)
             .build()
     }
 
-    private val decisionEngine: BatteryDecisionEngine by lazy {
+    val decisionEngine: BatteryDecisionEngine by lazy {
         BatteryDecisionEngine()
     }
 
@@ -50,13 +50,19 @@ class AppContainer(context: Context) {
         )
     }
 
+    val recorder: ChargeRecorder by lazy {
+        ChargeRecorder(chargeSessionRepository, notificationManager)
+    }
+
     val batteryViewModelFactory: BatteryViewModelFactory by lazy {
         BatteryViewModelFactory(
             batteryMonitor = batteryMonitor,
             sessionRepository = chargeSessionRepository,
             settingsRepository = settingsRepository,
             decisionEngine = decisionEngine,
-            notificationManager = notificationManager,
+            recorder = recorder,
+            exporter = DataExporter(appContext, chargeSessionRepository),
+            readAccess = appContext::appAccess,
         )
     }
 }

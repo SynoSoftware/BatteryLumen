@@ -1,21 +1,15 @@
 package com.synosoftware.battery.data.session
 
-import com.synosoftware.battery.R
-import com.synosoftware.battery.data.preferences.TemperatureUnit
-import com.synosoftware.battery.data.sessionTemperatureText
-import com.synosoftware.battery.domain.ConfidenceLevel
-import com.synosoftware.battery.domain.EvidenceGrade
-import com.synosoftware.battery.domain.SessionAssessment
-import com.synosoftware.battery.domain.SessionQuality
-import com.synosoftware.battery.domain.StressLevel
-import com.synosoftware.battery.i18n.TR
+import com.synosoftware.battery.domain.AlarmResult
+import com.synosoftware.battery.domain.ChargingSource
+import com.synosoftware.battery.domain.ChargingState
+import com.synosoftware.battery.domain.SessionStatus
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChargeSessionMappersTest {
     @Test
-    fun sessionUiUsesCurrentAssessmentAndIgnoresLegacyStorageFields() {
+    fun metricsCarryEachExposureCounterOfTheStoredSession() {
         val entity = ChargeSessionEntity(
             id = 42L,
             startedAtMs = 1_000L,
@@ -29,36 +23,49 @@ class ChargeSessionMappersTest {
             currentTemperatureC = 32f,
             maxTemperatureC = 33f,
             averageTemperatureC = 31f,
-            chargingSource = "AC",
-            chargingState = "CHARGING",
-            status = "COMPLETED",
+            chargingSource = ChargingSource.AC,
+            chargingState = ChargingState.DISCHARGING,
+            status = SessionStatus.COMPLETED,
             sampleCount = 6,
-            timeAbove85Sec = 0L,
-            timeAbove90Sec = 0L,
-            lastNotifiedTargetPercent = null,
+            timeAbove85Sec = 5L,
+            timeAbove90Sec = 6L,
             gainPercent = 45,
-        )
-        val assessment = SessionAssessment(
-            quality = SessionQuality.USEFUL,
-            confidence = ConfidenceLevel.HIGH,
-            evidenceGrade = EvidenceGrade.EXPERIMENTAL,
-            reason = TR(R.string.confidence_reason_high),
-            usefulForHealth = true,
-            thermalStress = StressLevel.GOOD,
-            chargeLevelStress = StressLevel.NORMAL,
-            combinedStress = StressLevel.NORMAL,
+            timeAbove35Sec = 1L,
+            timeAbove40Sec = 2L,
+            timeAbove43Sec = 3L,
+            timeAbove45Sec = 4L,
+            timeAbove80Sec = 7L,
+            timeAbove95Sec = 8L,
+            timeHotAndAbove85Sec = 9L,
+            timeVeryHotAndAbove90Sec = 10L,
+            lastNotifiedTargetPercent = 60,
+            alarmAtMs = 50_000L,
+            alarmRang = false,
         )
 
-        val ui = entity.toUi(assessment, TemperatureUnit.FAHRENHEIT)
+        val metrics = entity.toMetrics()
 
-        assertEquals(TR(R.string.sessions_useful), ui.qualityLabel)
-        assertEquals(EvidenceGrade.EXPERIMENTAL, ui.qualityEvidence)
-        assertEquals(ConfidenceLevel.HIGH, ui.confidence)
-        assertEquals(TR(R.string.confidence_reason_high), ui.confidenceReason)
-        assertEquals(sessionTemperatureText(33f, 31f, TemperatureUnit.FAHRENHEIT), ui.temperatureLabel)
-        assertTrue(ui.usefulForHealth)
-        assertEquals(StressLevel.GOOD, ui.thermalStress)
-        assertEquals(StressLevel.NORMAL, ui.chargeLevelStress)
-        assertEquals(StressLevel.NORMAL, ui.combinedStress)
+        assertEquals(42L, metrics.id)
+        assertEquals(AlarmResult(targetPercent = 60, timeMs = 50_000L, rang = false), metrics.alarm)
+        assertEquals(null, entity.copy(alarmAtMs = null, alarmRang = null).toMetrics().alarm)
+        assertEquals(ChargingSource.AC, metrics.chargingSource)
+        assertEquals(SessionStatus.COMPLETED, metrics.status)
+        assertEquals(1_200_000, metrics.startChargeCounterUah)
+        assertEquals(2_100_000, metrics.currentChargeCounterUah)
+        assertEquals(
+            listOf(1L, 2L, 3L, 4L, 7L, 5L, 6L, 8L, 9L, 10L),
+            listOf(
+                metrics.timeAbove35Sec,
+                metrics.timeAbove40Sec,
+                metrics.timeAbove43Sec,
+                metrics.timeAbove45Sec,
+                metrics.timeAbove80Sec,
+                metrics.timeAbove85Sec,
+                metrics.timeAbove90Sec,
+                metrics.timeAbove95Sec,
+                metrics.timeHotAndAbove85Sec,
+                metrics.timeVeryHotAndAbove90Sec,
+            ),
+        )
     }
 }
