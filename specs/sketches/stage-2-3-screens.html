@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Battery Lumen sketch: stages 2 and 3</title>
+</head>
+<body>
+<!--
+Who opens it: the owner of the phone glances at Now, on the charger to decide "leave it or
+unplug it", and off the charger to see that the last charge went well. The same person opens
+Charges to see how they charge, and which charges counted for Health.
+
+Address parameters: solo=light or solo=dark with screen and state shows one phone;
+sheet=light or sheet=dark with screen and from=0 lays four states side by side.
+-->
+<style>
+  @import url("https://fonts.googleapis.com/css2?family=Sora:wght@400;600&display=swap");
+  .lu-root, .lu-root button { font-family: Roboto, "Segoe UI", system-ui, sans-serif !important; }
+  .lu-root * { box-sizing: border-box; }
+  .lu-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .lu-bar button { font-size: 13px !important; line-height: 20px !important; font-weight: 500 !important; padding: 6px 12px !important; border-radius: 999px !important; border: 1px solid #8fa3a0 !important; background: transparent !important; color: inherit !important; cursor: pointer; }
+  .lu-bar button[aria-pressed="true"] { background: #006B5F !important; color: #fff !important; border-color: #006B5F !important; }
+  .lu-pair, .lu-sheet { display: flex; gap: 12px; align-items: flex-start; }
+  .lu-pair > div { zoom: .89; }
+  .lu-cap { font-size: 12px; line-height: 16px; opacity: .7; margin: 0 0 6px; }
+  .lu-notes { font-size: 13px; line-height: 20px; margin-top: 16px; }
+  .lu-notes h4 { font-size: 13px !important; font-weight: 500 !important; margin: 12px 0 4px !important; color: inherit !important; }
+  .lu-notes ol, .lu-notes ul { margin: 0; padding-left: 20px; }
+
+  .lu-phone { position: relative; --bg: #F3F8F8; --card: #FFFFFF; --lift: #E3ECEB; --on: #0B1326; --soft: #465467; --line: #CBD8D6; --glass: rgba(255,255,255,.62); --rim: #9FB4B1; --primary: #006B5F; --onprimary: #fff; --caution: #B46A00; --glow: .34;
+    width: 360px; border-radius: 32px; overflow: hidden; background: var(--bg); color: var(--on); border: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+  .lu-phone.lu-dark { --bg: #070D1B; --card: #121A2C; --lift: #1F2A40; --on: #E8EEF4; --soft: #A9B7C6; --line: #26324A; --glass: rgba(255,255,255,.045); --rim: #4A5B78; --primary: #57F1DB; --onprimary: #060E20; --caution: #FFB875; --glow: .36; }
+  .lu-phone svg.lu-i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+  .lu-num { font-family: Sora, Roboto, sans-serif; font-weight: 600; letter-spacing: -.02em; }
+  .lu-body { position: relative; min-height: var(--fold); background: radial-gradient(330px 300px at 95px 330px, color-mix(in srgb, var(--heat) calc(var(--glow) * 100%), transparent), transparent 100%), linear-gradient(color-mix(in srgb, var(--heat) 15%, var(--bg)), var(--bg) 640px); }
+  .lu-body.lu-calm { background: linear-gradient(color-mix(in srgb, var(--heat) 12%, var(--bg)), var(--bg) 260px); }
+  .lu-rolls { height: var(--fold); overflow-y: auto; scrollbar-width: none; }
+  .lu-rolls .lu-top { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--heat) 12%, var(--bg)); }
+  .lu-rolls .lu-chips { position: sticky; top: 44px; z-index: 2; margin: -4px -16px; padding: 8px 16px; }
+  .lu-stuck .lu-chips { background: color-mix(in srgb, var(--heat) 12%, var(--bg)); }
+  .lu-fold { position: absolute; left: 0; right: 0; top: var(--fold); border-top: 1px dashed #d9730d; }
+  .lu-top { display: flex; align-items: center; gap: 16px; padding: 16px 20px 4px; font-size: 16px; line-height: 24px; font-weight: 500; }
+  .lu-top > span { flex: 1; }
+  .lu-top .lu-i, .lu-nav .lu-i { width: 24px !important; height: 24px !important; }
+  .lu-scene { padding: 0 20px 20px; }
+  .lu-state { font-size: 34px; line-height: 44px; display: flex; align-items: center; gap: 12px; }
+  .lu-act { font-size: 16px; line-height: 24px; font-weight: 500; }
+  .lu-soft { color: var(--soft); }
+  .lu-hero { position: relative; height: 292px; margin: 16px 0 12px; }
+  .lu-hero > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  .lu-tag { position: absolute; left: 172px; right: 0; white-space: nowrap; }
+  .lu-tag b { font-weight: 500; font-size: 16px; line-height: 20px; display: flex; gap: 8px; align-items: center; }
+  .lu-tag span { display: block; color: var(--soft); }
+  .lu-temp { position: absolute; left: 172px; right: 0; bottom: 0; }
+  .lu-temp .lu-num { font-size: 24px; line-height: 32px; }
+  .lu-row { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+  .lu-row > span:first-child { flex: 1; color: var(--soft); white-space: nowrap; }
+  .lu-row b { font-weight: 500; white-space: nowrap; }
+  .lu-step { display: flex; align-items: center; }
+  .lu-step b { width: 64px; text-align: center; font-size: 20px; }
+  .lu-step button { width: 48px; height: 48px; border-radius: 24px !important; border: 0 !important; background: var(--lift) !important; color: var(--on) !important; display: grid; place-items: center; padding: 0 !important; cursor: pointer; }
+  .lu-step button:disabled { opacity: .4; cursor: default; }
+  .lu-plain { width: 40px; height: 40px; border: 0 !important; background: none !important; color: var(--on) !important; padding: 0 !important; display: grid; place-items: center; cursor: pointer; }
+  .lu-top .lu-plain { margin: -8px -4px -8px -8px; }
+  .lu-tag .lu-btn { margin-top: 8px; }
+  .lu-list { padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .lu-card { background: var(--card); border-radius: 24px; padding: 16px; }
+  .lu-phone h3 { margin: 0 !important; color: var(--on) !important; font-size: 18px !important; line-height: 24px !important; font-weight: 500 !important; }
+  .lu-head { display: flex; align-items: center; gap: 8px; }
+  .lu-head > :first-child { flex: 1; }
+  .lu-st { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .lu-st .lu-i { color: var(--soft); }
+  .lu-good .lu-i { color: var(--primary) !important; }
+  .lu-warn .lu-i { color: var(--caution) !important; }
+  .lu-item { display: flex; align-items: center; gap: 12px; min-height: 68px; cursor: pointer; }
+  .lu-item + .lu-item { border-top: 1px solid var(--line); }
+  .lu-item > div { flex: 1; min-width: 0; white-space: nowrap; }
+  .lu-item strong { display: block; font-size: 16px; line-height: 24px; font-weight: 500; }
+  .lu-item small { display: block; font-size: 12px; line-height: 16px; color: var(--soft); }
+  .lu-item > .lu-i { margin: 0 -4px 0 -4px; color: var(--soft); }
+  .lu-gap { min-height: 48px; }
+  .lu-cursor { position: absolute; top: 0; bottom: 22px; width: 2px; background: var(--on); border-radius: 1px; visibility: hidden; }
+  .lu-scrim { position: absolute; inset: 0; background: rgba(4, 10, 22, .6); }
+  .lu-sheet-up { position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 28px 28px 0 0; padding: 24px 20px 0; }
+  .lu-phone .lu-sheet-up h3 { margin: 0 0 8px !important; }
+  .lu-months { max-height: 332px; overflow-y: auto; scrollbar-width: none; }
+  .lu-pick { min-height: 48px; cursor: pointer; }
+  .lu-shade { position: absolute; inset: 0; z-index: 3; }
+  .lu-menu { position: absolute; right: 12px; top: 56px; z-index: 4; width: 240px; padding: 8px 0; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(4, 10, 22, .35); }
+  .lu-menu .lu-row { min-height: 48px; padding: 0 16px; cursor: pointer; }
+  .lu-menu .lu-row > span:first-child { color: var(--on); }
+  .lu-menu .lu-row b { font-weight: 400; color: var(--soft); }
+  .lu-menu hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
+  .lu-field { border: 1px solid var(--soft); border-radius: 12px; min-height: 58px; padding: 8px 16px; margin: 12px 0 4px; font-size: 16px; line-height: 24px; }
+  .lu-field small { display: block; font-size: 12px; line-height: 16px; color: var(--soft); }
+  .lu-day { margin: 8px 4px -4px; font-weight: 500; }
+  .lu-chips { display: flex; gap: 8px; align-items: center; }
+  .lu-chips .lu-plain { margin: -4px 0 -4px auto; }
+  .lu-chips span { cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 500; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); }
+  .lu-chips .lu-on { background: color-mix(in srgb, var(--primary) 20%, transparent); border-color: transparent; }
+  .lu-btn { font-size: 14px !important; line-height: 20px !important; font-weight: 500 !important; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px 0 12px !important; border-radius: 999px !important; border: 0 !important; background: var(--lift) !important; color: var(--on) !important; }
+  .lu-sw { width: 52px; height: 32px; border-radius: 16px; background: var(--primary); position: relative; flex: none; }
+  .lu-sw::after { content: ""; position: absolute; right: 4px; top: 4px; width: 24px; height: 24px; border-radius: 12px; background: var(--onprimary); }
+  .lu-sw.lu-off { background: transparent; box-shadow: inset 0 0 0 2px var(--soft); }
+  .lu-sw.lu-off::after { right: auto; left: 8px; top: 8px; width: 16px; height: 16px; background: var(--soft); }
+  .lu-svg { display: block; width: 100%; overflow: visible; }
+  .lu-phone svg text { font-family: Roboto, "Segoe UI", sans-serif; font-size: 11px; fill: var(--soft); }
+  .lu-phone svg text.lu-big { font-family: Sora, Roboto, sans-serif; font-weight: 600; font-size: 46px; letter-spacing: -.03em; }
+  .lu-phone svg text.lu-point { font-size: 13px; font-weight: 500; fill: var(--on); }
+  .lu-key { display: flex; gap: 16px; font-size: 12px; line-height: 16px; color: var(--soft); margin-top: 8px; }
+  .lu-key span { white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .lu-key i { width: 8px; height: 14px; border-radius: 4px; background: var(--primary); }
+  .lu-nav { display: grid; grid-template-columns: repeat(4, 1fr); padding: 12px 0 16px; background: var(--card); font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; color: var(--soft); }
+  .lu-nav i { display: grid; place-items: center; width: 64px; height: 32px; border-radius: 16px; margin: 0 auto 4px; }
+  .lu-nav .lu-on { color: var(--on); }
+  .lu-nav .lu-on i { background: color-mix(in srgb, var(--primary) 20%, transparent); }
+  @keyframes lu-wave { to { transform: translateX(-150px); } }
+  @keyframes lu-mote { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .75; } 100% { transform: translateY(var(--rise)); opacity: 0; } }
+  .lu-wave { animation: lu-wave 7s linear infinite; }
+  .lu-mote { animation: lu-mote 4.5s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .lu-wave, .lu-mote { animation: none; } .lu-mote { opacity: .5; } }
+</style>
+<div class="lu-root">
+  <div class="lu-bar" id="lu-screens"></div>
+  <div class="lu-bar" id="lu-states"></div>
+  <div id="lu-stage"></div>
+  <div class="lu-notes" id="lu-notes">
+    <p>The thin dashed line across the screen marks where the first screenful ends on the test phone (360 by 780). Try − and + on Now, the three dots, the tabs, a bar of the 14 days, the filters, the calendar, a charge, and slide over the graph of a charge.</p>
+    <h4>One idea on every screen</h4>
+    <ol>
+      <li>The battery is a body of light. The height of the light is the charge. Its colour is the temperature: teal is normal, green-yellow is warm from 35 °C, orange is hot from 40 °C, and red is very hot from 43 °C.</li>
+      <li>Now: the light rises while the phone charges. The alarm and "Full" stand at their real height, each with its time.</li>
+      <li>Every graph answers one question, with the answer in words above it. A tinted zone is where it gets bad, with its name and its limit at the edge.</li>
+      <li>Now, this charge: how far has it come? The level at the start and at the end, with both times.</li>
+      <li>Now, charging today: only on a day with two charges or more. When were they, and how hot was each?</li>
+      <li>Charges: which days were hot? One bar for each day, and the hottest day has its figure.</li>
+      <li>Charge: how did the level rise, and when was it hottest? Two lines over the same time.</li>
+      <li>Health, change over time: is it getting worse, and is it near worn? In percent, between "New" and "Worn".</li>
+      <li>Health: the outline is the battery when it was new, and the light is what is left.</li>
+      <li>Settings: the heat warnings stand on the same temperature scale.</li>
+    </ol>
+    <h4>Graphs drawn again</h4>
+    <ul>
+      <li>The owner about the picture of 14 days: "This one is difficult to read", and about Now and Charge: "it's not easy to understand what you mean there."</li>
+      <li>The reason: one graph carried up to six codes, such as hollow bars, pale bars, triangles, colour, width and position, and needed a key. All of these are gone.</li>
+    </ul>
+    <h4>Changed after the third review, which looked at the whole app</h4>
+    <ol>
+      <li>A charge opens with what it did to the battery: "Very hot, 45.8 °C", "Hot for about 1 h" or "Good". Its use for the health estimate is one row below. Before, the hottest charge opened with "Does not count for battery health", as if it did no harm.</li>
+      <li>The list marks only what was hard on the battery: hot, or long over 90%. The green tick "Counted" is gone, because it also stood on a charge that was full all night.</li>
+      <li>The filters are "Hot" and "Used for health". A filter keeps the day the person looks at, and a tap on a hidden day opens it.</li>
+      <li>The alarm says what happened: "Rang at 08:23" or "Did not ring", also after unplugging. An alarm that cannot ring gives the cause and the button that repairs it: notifications, recording or Android.</li>
+      <li>The card "Today" is "Charging today", because it says "Good" about the charges also when the phone is hot now.</li>
+      <li>New states on Now: hot while unplugged, severe stress, and an alarm that Android blocks.</li>
+      <li>"OK" replaces "Normal", so that Good, OK, High stress and Severe stress go down in steps.</li>
+      <li>The temperature has a needle, not a round knob that looks like a slider.</li>
+      <li>Health: "When new" and "Now" stand side by side with their figures. One row says how many charges the estimate comes from and how far apart they lie. New states: the first weeks, and nearly worn.</li>
+      <li>One word for one thing: a charge is a "charge" on every screen, and a charge that was not recorded is "missed".</li>
+      <li>Settings names the alarm sound and says when Android blocks the recording. The menu behind the three dots is drawn.</li>
+    </ol>
+    <h4>Kept from the first two reviews</h4>
+    <ul>
+      <li>All times, temperatures and verdicts come from one set of readings, by the rules of the app.</li>
+      <li>A finger on the 14 days names the day and goes to it, and the calendar goes to a month. An old day shows its year.</li>
+      <li>High and severe stress carry a warning icon. Small shapes in light mode have a contrast of 3 or more.</li>
+      <li>Back leads to the page the person came from, with its filter and its place in the list.</li>
+    </ul>
+    <h4>Left out, and where it went</h4>
+    <ul>
+      <li>Now: the tiles, "Decision details", "Best stop" and "Data available". The picture shows the level, the temperature and the target. The rest is on the page of the charge and on Info. A missing temperature is named in its place.</li>
+      <li>Now: range and capacity. They are one tap away on Health.</li>
+      <li>Charges: the search field and the one-letter marks. The picture, the months and the filter find a charge.</li>
+      <li>Health: the row "Design capacity" with Edit. The figure stands beside "When new", and Settings changes it.</li>
+      <li>Settings and the More menu: the charge target. The alarm is set on Now.</li>
+    </ul>
+    <h4>Not drawn</h4>
+    <ul>
+      <li>The note about background recording stands above the state on the first start, as built.</li>
+      <li>Health in doubt or without a figure keeps its texts, beside an empty battery. The row "Condition, by Android" stands on Health when it is not Good.</li>
+      <li>The word "Inferred" on Now moves to Info, beside the rule it is about.</li>
+      <li>Temperature unit and theme follow in Settings, as today.</li>
+      <li>The filter "Hot" without a hot charge says "No hot charges".</li>
+    </ul>
+    <h4>Rejected</h4>
+    <ul>
+      <li>The first sketch: the same facts as text rows in grey cards. The owner: "This looks very dull to me. There's no graphics, no fancy stuff."</li>
+    </ul>
+    <h4>Ideas not chosen</h4>
+    <ul>
+      <li>A round gauge with the level. Every battery app has one, and it has no place for the alarm and the times.</li>
+      <li>A sunrise whose sun climbs with the charge. It is pretty, but nobody can read a level from it.</li>
+      <li>A sky of particles as background. It carries no fact.</li>
+      <li>From the review: a coloured top of the light for time near full. The colour would then mean two things.</li>
+      <li>From the review: a help page, a confirmation for the switches, a health score and a line to drag for the alarm. Each costs more than it gives.</li>
+      <li>From the review: the alarm's percent beside its line. It stands in the control below, and each fact stands once.</li>
+    </ul>
+    <h4>New work this look needs</h4>
+    <ul>
+      <li>One drawing of the battery and the graphs, in Compose Canvas. They use only gradients and shapes, so they work on Android 8 and later.</li>
+      <li>The Sora typeface for large figures. It is free, and it ships inside the app.</li>
+      <li>The movement runs only while the phone charges and the screen is open. It stops when the person turned animations off in Android.</li>
+      <li>An alarm set at or below the present level does not ring. Today the app rings at the next reading.</li>
+      <li>The verdict of a day looks at its highest temperature first. Today a short charge at 45 °C can end in "Good".</li>
+      <li>The app stores when the alarm rang, or why it did not. Today it stores only the level, also when notifications were blocked. This adds a field to the saved charges, and older charges show no result.</li>
+      <li>A phone that is hot while unplugged gets the advice "Cool the phone". Today it says "Start charging to see guidance".</li>
+      <li>A range that crosses 80% says "Nearly worn", and one that crosses 70% says "Worn". Today both show no verdict.</li>
+      <li>The capacity when new accepts 1,000 to 20,000 mAh, the range the app already finds plausible for a charge.</li>
+      <li>On the screens "Session" becomes "Charge", "useful" becomes "used for health", "design capacity" becomes "when new", and "Normal" becomes "OK". The glossary follows.</li>
+      <li>The UX specification bans battery "juice" animations and asks for a sparse look. Approving this sketch changes that rule.</li>
+    </ul>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const glyphs = {
+    bolt: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+    battery: '<path d="M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/><path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1"/><path d="m11 7-3 5h4l-3 5"/><path d="M22 11v2"/>',
+    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    bell: '<path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/>',
+    silent: '<path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M17 17H4a1 1 0 0 1-.74-1.67C4.59 13.96 6 12.5 6 8a6 6 0 0 1 .26-1.74"/><path d="m2 2 20 20"/><path d="M8.67 3.01A6 6 0 0 1 18 8c0 2.69.77 4.65 1.71 6.07"/>',
+    warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    pause: '<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>',
+    yes: '<path d="M20 6 9 17l-5-5"/>', no: '<path d="M5 12h14"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    next: '<path d="m9 18 6-6-6-6"/>', back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    more: '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+    calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+    open: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  };
+  const icon = (name, size) => `<svg class="lu-i" viewBox="0 0 24 24" ${size ? `style="width:${size}px;height:${size}px"` : ''}>${glyphs[name]}</svg>`;
+
+  // The colour of the light. The steps are WARM_C, HOT_C and VERY_HOT_C of Thresholds.kt.
+  // Small shapes in light mode need deeper colours, so that each has a contrast of 3 or more.
+  let dark = false, ids = 0;
+  const ramps = {
+    dark: [[20, '4CC9F0'], [28, '2FE6C8'], [34.9, '4BEBA8'], [35, 'C6E85A'], [39.9, 'E4E35A'], [40, 'FFA63D'], [43, 'FF5A47']],
+    light: [[20, '1FB2DC'], [28, '12BFA2'], [34.9, '2FC58A'], [35, 'A9CF2F'], [39.9, 'CFCB2A'], [40, 'FA9A2A'], [43, 'F0523F']],
+    small: [[20, '0B8FB8'], [28, '0C8F7C'], [34.9, '23905F'], [35, '5C9A0A'], [39.9, '7A9400'], [40, 'C76300'], [43, 'D8402E']],
+  };
+  const heat = (t, small) => {
+    const r = dark ? ramps.dark : small ? ramps.small : ramps.light, found = r.findIndex(([at]) => t <= at), i = found < 0 ? r.length - 1 : Math.max(1, found);
+    const [a, from] = r[i - 1], [b, to] = r[i], k = Math.min(1, Math.max(0, (t - a) / (b - a)));
+    return '#' + [0, 2, 4].map(p => Math.round(parseInt(from.substr(p, 2), 16) * (1 - k) + parseInt(to.substr(p, 2), 16) * k).toString(16).padStart(2, '0')).join('');
+  };
+  const small = t => heat(t, true);
+  const scaleAt = t => (Math.min(46, Math.max(20, t)) - 20) / 26 * 100;
+  const scaleBar = y => { const id = `s${ids++}`; return `<defs><linearGradient id="${id}">${(dark ? ramps.dark : ramps.light).map(([t, c]) => `<stop offset="${scaleAt(t)}%" stop-color="#${c}"/>`).join('')}</linearGradient></defs><rect y="${y}" width="100%" height="6" rx="3" fill="url(#${id})"/>`; };
+
+  // The battery made of light: 150 by 292, its inside from y 14 to y 290.
+  const top = 14, tall = 276, atLevel = level => top + tall * (1 - level / 100);
+  const cell = ({ level, color, big, over, alarm, moving, unknown }) => {
+    const id = `c${ids++}`, y = atLevel(level ?? 0), wave = moving ? 5 : 0;
+    const surface = `M0 ${y} ${[0, 1, 2, 3].map(n => `q37.5 ${n % 2 ? wave * 2 : -wave * 2} 75 0`).join(' ')} V292 H0Z`;
+    const words = (fill, clip) => `<g ${clip ? `clip-path="url(#${clip})"` : ''}>${over ? `<text x="75" y="142" text-anchor="middle" style="fill:${fill};font-size:14px">${over}</text>` : ''}<text class="lu-big" x="76" y="${over ? 186 : 204}" text-anchor="middle" style="fill:${fill}${big.length > 4 ? ';font-size:34px' : big.length > 3 ? ';font-size:40px' : ''}">${big}</text></g>`;
+    const line = alarm && atLevel(alarm.level), dash = `stroke-width="2" stroke-dasharray="5 4" fill="none" ${alarm?.off ? 'opacity=".35"' : ''}`;
+    return `<svg width="150" height="292" viewBox="0 0 150 292"><defs>
+        <linearGradient id="${id}f" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="color-mix(in srgb, ${color} 86%, #0a3a66)"/><stop offset=".65" stop-color="${color}"/><stop offset="1" stop-color="color-mix(in srgb, ${color} 62%, white)"/></linearGradient>
+        <linearGradient id="${id}h"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <clipPath id="${id}b"><rect x="4" y="${top + 4}" width="142" height="${tall - 8}" rx="34"/></clipPath>
+        <clipPath id="${id}v"><rect width="150" height="${y + (moving ? wave + 1 : 0)}"/></clipPath><clipPath id="${id}w"><path class="${moving ? 'lu-wave' : ''}" d="${surface}"/></clipPath><clipPath id="${id}u"><rect width="150" height="${y}"/></clipPath><clipPath id="${id}d"><rect y="${y}" width="150" height="300"/></clipPath></defs>
+      <rect x="51" y="2" width="48" height="16" rx="7" fill="var(--rim)"/>
+      <rect x="1.5" y="${top}" width="147" height="${tall}" rx="38" fill="var(--glass)" stroke="var(--rim)" stroke-width="2.5"/>
+      <g clip-path="url(#${id}b)">
+        ${unknown ? `<rect width="150" height="292" fill="${color}" opacity=".16"/>` : ''}
+        ${level == null ? '' : `<path class="${moving ? 'lu-wave' : ''}" d="${surface}" fill="url(#${id}f)"/>`}
+        ${moving ? [[28, 0, 3], [58, 1.6, 2], [92, .8, 3.5], [120, 2.7, 2.5], [44, 3.4, 2], [106, 3.9, 2]].map(([x, wait, r]) => `<circle class="lu-mote" cx="${x}" cy="286" r="${r}" fill="#fff" opacity="0" style="--rise:${y - 280}px;animation-delay:-${wait}s"/>`).join('') : ''}
+        <rect x="14" y="${top + 16}" width="16" height="${tall - 40}" rx="8" fill="url(#${id}h)" opacity="${dark ? .28 : .6}"/>
+      </g>
+      ${big ? words('var(--on)', id + 'v') + (level == null ? '' : words('#04201F', id + 'w')) : ''}
+      ${alarm ? `<path d="M-6 ${line}H2M148 ${line}H153L166 ${alarm.textAt}" stroke="var(--on)" ${dash}/><path d="M2 ${line}H148" stroke="var(--on)" clip-path="url(#${id}u)" ${dash}/><path d="M2 ${line}H148" stroke="#04201F" clip-path="url(#${id}d)" ${dash}/>` : ''}</svg>`;
+  };
+  const miniCell = (level, color, h = 44) => {
+    const w = h / 2, full = (h - 7) * level / 100;
+    return `<svg width="${w}" height="${h}" style="flex:none"><rect x="${w * .32}" width="${w * .36}" height="4" rx="2" fill="var(--rim)"/><rect x="1" y="3" width="${w - 2}" height="${h - 4}" rx="6" fill="var(--lift)"/>${level ? `<rect x="3" y="${h - 3 - full}" width="${w - 6}" height="${full}" rx="4" fill="${color}"/>` : ''}</svg>`;
+  };
+
+  // ---------- Charges: one set of readings gives every picture and every figure ----------
+  const minuteOf = text => { const [h, m] = text.split(':').map(Number); return h * 60 + m; };
+  const clock = minute => `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(Math.round(minute) % 60).padStart(2, '0')}`;
+  const span = (minutes, w = ['h', 'min']) => { const m = Math.round(minutes), h = Math.floor(m / 60); return [h ? `${h} ${w[0]}` : '', m % 60 || !h ? `${m % 60} ${w[1]}` : ''].filter(Boolean).join(' '); };
+  const charge = ({ from, to, start, minutes, full = minutes, cold = 29, peak, cool = 6, every = 15, source = 'AC', flaw, running, dayBefore }) => {
+    const times = [];
+    for (let t = 0; t < minutes; t += every) times.push(t);
+    times.push(minutes);
+    const readings = times.map(t => {
+      const k = t / minutes;
+      return { t, level: Math.round(from + (to - from) * Math.pow(Math.min(1, t / full), .85)), temp: Math.round(10 * (cold + (peak - cold) * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2) - cool * Math.max(0, k - .7))) / 10 };
+    });
+    // The rule of ReadingEffect: a gap counts when the condition holds at both of its ends.
+    const time = holds => readings.slice(1).reduce((sum, r, i) => sum + (holds(r) && holds(readings[i]) ? r.t - readings[i].t : 0), 0);
+    const temps = readings.map(r => r.temp);
+    return { from, to, minutes, readings, source, flaw, running, dayBefore, begin: minuteOf(start), live: every < 1, hottest: Math.max(...temps), average: temps.reduce((a, b) => a + b) / temps.length,
+      hot: time(r => r.temp >= 40), over85: time(r => r.level >= 85), over90: time(r => r.level >= 90) };
+  };
+  // The level is always the same teal area, and only the temperature changes its colour.
+  const levelArea = (c, x, y) => {
+    const id = `l${ids++}`, color = heat(29, true), steps = c.readings.filter((r, i, all) => !i || i === all.length - 1 || r.level !== all[i - 1].level);
+    const line = steps.map((r, i) => `${i ? 'L' : 'M'}${x(r.t)} ${y(r.level)}`).join('');
+    return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".45"/><stop offset="1" stop-color="${color}" stop-opacity=".08"/></linearGradient></defs><path d="${line}V${y(0)}H${x(0)}Z" fill="url(#${id})"/><path d="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  };
+  const point = (x, y, color) => `<circle cx="${x}" cy="${y}" r="5" fill="${color}" stroke="var(--card)" stroke-width="2"/>`;
+  // One charge on Now: where it began, where it is, and when.
+  const progress = (c, w, begin, end) => {
+    const x = t => 6 + t / c.minutes * 284, y = l => 20 + 64 * (1 - l / 100), color = heat(29, true);
+    return `<svg class="lu-svg" viewBox="0 0 296 106" height="106" style="margin-top:8px">${levelArea(c, x, y)}<path d="M0 ${y(0)}H296" stroke="var(--line)"/>${point(x(0), y(c.from), color)}${point(x(c.minutes), y(c.to), color)}
+      <text class="lu-point" x="0" y="${y(c.from) + (c.from < 28 ? -11 : 19)}">${c.from}%</text><text class="lu-point" x="296" y="${y(c.to) - 10}" text-anchor="end">${c.to}%</text><text x="0" y="102">${begin}</text><text x="296" y="102" text-anchor="end">${end}</text></svg>`;
+  };
+  // A tinted zone is where it gets bad. Its name and its limit stand at its edge.
+  const zone = (word, limit, edge, from, to, wide) => `<rect x="30" y="${from}" width="${wide - 30}" height="${to - from}" fill="var(--caution)" opacity=".12"/><path d="M30 ${edge}H${wide}" stroke="var(--caution)" stroke-dasharray="4 4"/><text x="0" y="${edge - 3}">${word}</text><text x="0" y="${edge + 11}">${limit}</text>`;
+
+  const st = (name, tone, text) => `<span class="lu-st ${tone ? 'lu-' + tone : ''}">${icon(name)}${text}</span>`;
+  const row = (label, value, extra = '') => `<div class="lu-row"><span>${label}</span><b>${value}</b>${extra}</div>`;
+  const card = html => `<div class="lu-card">${html}</div>`;
+  const list = html => `<div class="lu-list">${html}</div>`;
+  const button = (name, word, tip, go) => `<button class="lu-btn" title="${tip}" ${go ? `data-go="${go}"` : ''}>${icon(name)}${word}</button>`;
+  const en = {
+    full: 'Full', paused: 'Paused', alarm: 'Alarm', at: 'Alarm at', this: 'This charge', last: 'Last charge', today: 'Today', day: 'Charging today', passed: 'Already passed', to: 'to', since: 'Since', about: 'about', units: ['h', 'min'],
+    charging: 'Charging', used: 'Used for health', hotOnes: 'Hot', near: 'Over 90%', good: 'Good', veryHot: 'Very hot', hotFor: 'Hot for about', over90: t => `About ${t} over 90%`, hotFrom: 'Hot from 40 °C',
+    last14: 'Last 14 days', hotDays: n => n ? `${n} hot day${n > 1 ? 's' : ''}` : 'No hot days', eachDay: 'Hottest moment of each day', letters: 'FSSMTWTFSSMTWT', now: 'Now', dayBefore: 'Mon', sources: { AC: 'AC', USB: 'USB', wireless: 'wireless' }, lang: 'en',
+  };
+  const de = {
+    full: 'Voll', paused: 'Pause', alarm: 'Alarm', at: 'Alarm bei', this: 'Dieser Ladevorgang', last: 'Letzter Ladevorgang', today: 'Heute', day: 'Heute geladen', passed: 'Schon erreicht', to: 'bis', since: 'Seit', about: 'etwa', units: ['Std.', 'Min.'],
+    charging: 'Lädt', used: 'Für den Zustand', hotOnes: 'Heiß', near: 'Über 90%', good: 'Gut', veryHot: 'Sehr heiß', hotFor: 'Heiß für etwa', over90: t => `Etwa ${t} über 90%`, hotFrom: 'Heiß ab 40 °C',
+    last14: 'Letzte 14 Tage', hotDays: n => n ? `${n} ${n > 1 ? 'heiße Tage' : 'heißer Tag'}` : 'Keine heißen Tage', eachDay: 'Heißester Moment je Tag', letters: 'FSSMDMDFSSMDMD', now: 'Jetzt', dayBefore: 'Mo.', sources: { AC: 'Netz', USB: 'USB', wireless: 'kabellos' }, lang: 'de',
+  };
+  const degrees = (t, w = en) => `${t.toLocaleString(w.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} °C`;
+  // A row marks only what was hard on the battery. From 35 °C it gives the temperature, so heat is never told by colour alone.
+  const drawn = [];
+  const mark = (c, w) => c.running === 'full' ? st('yes', 'good', w.full) : c.running === 'paused' ? st('pause', '', w.paused) : c.running ? st('bolt', 'good', w.charging) : c.hottest >= 40 ? st('warn', 'warn', degrees(c.hottest, w)) : c.over90 >= 120 ? st('warn', 'warn', w.near) : c.hottest >= 35 ? `<span>${degrees(c.hottest, w)}</span>` : '';
+  const item = (c, w = en) => {
+    const time = c.running ? `${w.since} ${clock(c.begin)}` : `${c.dayBefore ? w.dayBefore + ' ' : ''}${clock(c.begin)}–${clock(c.begin + c.minutes)}`;
+    return `<div class="lu-item" data-charge="${drawn.push(c) - 1}">${miniCell(c.to, small(c.hottest))}<div><strong>${c.from}% ${w.to} ${c.to}%</strong><small>${time}, ${c.running && c.hottest >= 35 ? degrees(c.hottest, w) : w.sources[c.source]}</small></div>${mark(c, w)}${icon('next')}</div>`;
+  };
+  // One day of charging: a very hot reading first, then the limits of summarizeDay, 30 minutes hot or two hours at 90%.
+  const verdict = (charges, w = en) => {
+    const sum = key => charges.reduce((total, c) => total + c[key], 0);
+    const peak = Math.max(...charges.map(c => c.hottest));
+    return peak >= 43 ? st('warn', 'warn', `${w.veryHot}, ${degrees(peak, w)}`) : sum('hot') >= 30 ? st('warn', 'warn', `${w.hotFor} ${span(sum('hot'), w.units)}`) : sum('over90') >= 120 ? st('warn', 'warn', w.over90(span(sum('over90'), w.units))) : st('yes', 'good', w.good);
+  };
+
+  // ---------- Now ----------
+  // Several charges in one day: when they were, and how hot each one became. One charge has its own card.
+  const dayCard = (charges, w) => {
+    const x = minute => minute / 1440 * 296;
+    return card(`<h3>${w.day}</h3><div style="margin-top:4px">${verdict(charges, w)}</div>
+      <svg class="lu-svg" viewBox="0 0 296 60" height="60" style="margin-top:8px"><rect y="22" width="296" height="16" rx="8" fill="var(--lift)"/>${charges.map(c => `<rect x="${x(c.begin)}" y="20" width="${Math.max(8, x(c.minutes))}" height="20" rx="6" fill="${small(c.hottest)}"/><text class="lu-point" x="${Math.max(16, x(c.begin + c.minutes / 2))}" y="13" text-anchor="middle">${Math.round(c.hottest)}°</text>`).join('')}${[0, 6, 12, 18, 24].map((h, i) => `<text x="${h / 24 * 296}" y="56" text-anchor="${i ? i === 4 ? 'end' : 'middle' : 'start'}">${String(h).padStart(2, '0')}:00</text>`).join('')}</svg>`);
+  };
+  const alarms = {};
+  let healthCard = '';
+  const faults = {
+    notifications: { says: 'Notifications are off', repair: button('bell', 'Allow', 'Allows notifications, so the alarm can ring', 'Now|Charging') },
+    recording: { says: 'Off when app closes', repair: button('settings', 'Settings', 'Opens Settings at Background recording', 'Settings|Recording off') },
+    android: { says: 'Android blocks it', repair: button('settings', 'Settings', 'Opens Settings at Background recording', 'Settings|Blocked by Android') },
+  };
+  const now = (key, o) => {
+    const w = o.words || en, alarm = alarms[key] ?? o.alarm ?? 85, past = o.level >= alarm, joined = alarm === 100, T = o.temp;
+    alarms[key] = alarm;
+    // "Full" takes the two lines at the top, so the text of a high alarm stands below them, and the line bends down to it.
+    const textTop = Math.max(o.full && !joined ? 46 : -2, atLevel(alarm) - 10);
+    const fault = o.fault && faults[o.fault], when = fault ? (o.missed ? 'Did not ring' : fault.says) : (alarm === (o.alarm ?? 85) && o.rang) || (joined && !past ? o.full : past ? w.passed : o.reach);
+    const second = `${when ? `<span>${when}</span>` : ''}${fault ? fault.repair : ''}`;
+    return `<div class="lu-scene">
+      <div class="lu-state lu-num">${o.warn ? `<span class="lu-warn">${icon('warn', 32)}</span>` : ''}${o.state}</div><div class="lu-soft">${o.reason}</div><div class="lu-act">${o.action || '&nbsp;'}</div>
+      <div class="lu-hero">${cell({ level: o.level, color: heat(T ?? 28), big: o.level == null ? '' : o.level + '%', alarm: { level: alarm, textAt: textTop + 10, off: !!o.fault }, moving: o.moving })}
+        ${o.full && !joined ? `<div class="lu-tag" style="top:-2px"><b>${w.full}</b><span>${o.full}</span></div>` : ''}
+        <div class="lu-tag" style="top:${textTop}px"><b class="${o.fault ? 'lu-warn' : ''}">${icon(o.fault ? 'silent' : 'bell')}${w.alarm}</b>${second}</div>
+        ${T == null ? '' : `<div class="lu-temp"><div class="lu-num">${degrees(T, w)}</div><svg class="lu-svg" height="30">${scaleBar(4)}<path d="M0 0v5" stroke="var(--soft)" stroke-width="2" style="transform:translate(${scaleAt(40)}%,11px)"/><rect x="-3.5" width="7" height="17" rx="3.5" fill="var(--on)" stroke="var(--bg)" stroke-width="2.5" style="transform:translate(${scaleAt(T)}%,-1px)"/><text x="100%" y="28" text-anchor="end">${w.hotFrom}</text></svg></div>`}</div>
+      <div class="lu-row"><span>${w.at}</span><span class="lu-step"><button data-step="-5" title="Alarm 5% lower" ${alarm === 50 ? 'disabled' : ''}>${icon('no')}</button><b class="lu-num">${alarm}%</b><button data-step="5" title="Alarm 5% higher" ${joined ? 'disabled' : ''}>${icon('plus')}</button></span></div></div>
+      ${list((o.charge ? `<div class="lu-card" data-charge="${drawn.push(o.charge) - 1}" style="cursor:pointer"><div class="lu-head"><h3>${o.charge.running ? w.this : w.last}</h3>${mark(o.charge, w)}<span class="lu-soft">${icon('next')}</span></div>${progress(o.charge, w, `${o.charge.running ? '' : w.today + ' '}${clock(o.charge.begin)}`, o.charge.running ? w.now : clock(o.charge.begin + o.charge.minutes))}</div>` : '') + (o.health ?? healthCard) + (o.day?.length > 1 ? dayCard(o.day, w) : ''))}`;
+  };
+  const c62 = charge({ from: 34, to: 62, start: '07:10', minutes: 42, cold: 27, peak: 31.2, cool: 0, running: true });
+  const hotNow = charge({ from: 34, to: 88, start: '07:10', minutes: 100, peak: 42.4, cool: 1.3, source: 'wireless', running: true });
+  const early = charge({ from: 30, to: 62, start: '01:10', minutes: 80, peak: 33 });
+  const past88 = charge({ from: 34, to: 88, start: '07:10', minutes: 80, peak: 33.4, cool: 1.3, running: true });
+  const night = { ...charge({ from: 34, to: 100, start: '23:50', minutes: 445, full: 130, cold: 28, peak: 33, cool: 10, running: 'full' }) };
+  const morning = charge({ from: 34, to: 85, start: '07:10', minutes: 75, cold: 29.8, peak: 36.4, cool: 9 });
+  const de78 = charge({ from: 34, to: 78, start: '07:10', minutes: 84, peak: 42, cool: 0, source: 'wireless', running: true });
+  const severe = charge({ from: 34, to: 78, start: '07:10', minutes: 62, peak: 46, cool: 0, running: true });
+  const usb = charge({ from: 71, to: 78, start: '13:05', minutes: 18, cold: 28, peak: 31, source: 'USB', running: true });
+  const first = charge({ from: 34, to: 35, start: '07:10', minutes: 1, cold: 27, peak: 27.4, cool: 0, every: .5, running: true });
+  const nowStates = {
+    'Charging': key => now(key, { state: 'Good', reason: 'On an AC charger', action: 'Keep charging', level: 62, temp: 31.2, moving: true, full: 'in about 46 min', reach: 'in about 18 min', charge: c62, day: [c62] }),
+    'Hot': key => now(key, { state: 'High stress', warn: true, reason: 'Hot, on a wireless charger', action: 'Cool the phone or unplug it', level: 88, temp: 42, alarm: 100, moving: true, full: 'in about 21 min', charge: hotNow, day: [early, hotNow] }),
+    'Past the alarm': key => now(key, { state: 'OK', reason: 'Near full while charging', action: 'Unplug when it suits you', level: 88, temp: 33, moving: true, full: 'in about 24 min', reach: 'in about 9 min', rang: 'Rang at 08:23', charge: past88, day: [past88] }),
+    'Full for hours': key => now(key, { state: 'High stress', warn: true, reason: `Over 90% for about ${span(night.over90)}`, action: 'Unplug it', level: 100, temp: 30, rang: 'Rang at 01:25', charge: night, day: [night] }),
+    'Paused': key => now(key, { state: 'OK', reason: 'Charging paused by the phone', action: 'Unplug when it suits you', level: 85, temp: 29.4, rang: 'Rang at 08:25', charge: { ...morning, running: 'paused' }, day: [morning] }),
+    'Just plugged in': key => now(key, { state: 'Good', reason: 'On an AC charger', action: 'Keep charging', level: 35, temp: 27.4, moving: true, charge: first, day: [first] }),
+    'Alarm off': key => now(key, { state: 'Good', reason: 'On an AC charger', action: 'Keep charging', level: 62, temp: 31.2, moving: true, full: 'in about 46 min', fault: 'notifications', charge: c62, day: [c62] }),
+    'Recording off': key => now(key, { state: 'Good', reason: 'On an AC charger', action: 'Keep charging', level: 62, temp: 31.2, moving: true, full: 'in about 46 min', fault: 'recording', charge: c62, day: [c62] }),
+    'Alarm blocked': key => now(key, { state: 'Good', reason: 'On an AC charger', action: 'Keep charging', level: 62, temp: 31.2, moving: true, full: 'in about 46 min', fault: 'android', charge: c62, day: [c62] }),
+    'Did not ring': key => now(key, { state: 'OK', reason: 'Near full while charging', action: 'Unplug when it suits you', level: 88, temp: 33, moving: true, full: 'in about 24 min', fault: 'android', missed: true, charge: past88, day: [past88] }),
+    'Severe': key => now(key, { state: 'Severe stress', warn: true, reason: 'Too hot, on an AC charger', action: 'Unplug it now', level: 78, temp: 46, moving: true, full: 'in about 31 min', reach: 'in about 9 min', charge: severe, day: [severe] }),
+    'Hot, unplugged': key => now(key, { state: 'High stress', warn: true, reason: 'Hot, not charging', action: 'Cool the phone', level: 71, temp: 42, rang: 'Rang at 08:25', charge: morning, day: [morning] }),
+    'On battery': key => now(key, { state: 'Good', reason: 'Not charging', level: 71, temp: 28.4, rang: 'Rang at 08:25', charge: morning, day: [morning] }),
+    'First start': key => now(key, { state: 'Waiting', reason: 'The first reading takes a moment', level: null, temp: null, health: '' }),
+    'German': key => now(key, { words: de, state: 'Hohe Belastung', warn: true, reason: 'Heiß, auf kabellosem Ladegerät', action: 'Telefon kühlen oder trennen', level: 78, temp: 42, moving: true, full: 'in etwa 46 Min.', reach: 'in etwa 18 Min.', health: '', charge: de78, day: [early, de78] }),
+  };
+
+  // ---------- Charges ----------
+  // One list for the picture and the days. A charge belongs to the day it ended.
+  const C = (from, to, start, minutes, peak, more) => charge({ from, to, start, minutes, peak, cold: 28, cool: 6, ...more });
+  const days = [
+    [C(30, 84, '07:05', 80, 33)], [C(45, 70, '18:10', 40, 31, { flaw: 'gain' })], [C(20, 100, '20:15', 130, 37)], [C(52, 88, '07:20', 60, 34)], [],
+    [C(25, 90, '07:00', 95, 34.6)], [C(40, 75, '12:02', 8, 34, { flaw: 'short' }), C(33, 36, '19:40', 12, 30, { flaw: 'gain', source: 'USB' })], [C(31, 85, '07:15', 85, 33)], [C(62, 81, '07:20', 25, 33, { flaw: 'gain' }), C(48, 60, '12:40', 20, 34, { flaw: 'gain', source: 'USB' }), C(35, 52, '16:10', 22, 33, { flaw: 'gain', source: 'USB' }), C(18, 92, '18:30', 110, 36)], [C(30, 84, '08:40', 80, 33)],
+    [C(35, 86, '07:10', 75, 32)], [C(18, 100, '23:50', 400, 34.4, { full: 160, cool: 14, dayBefore: true }), C(55, 90, '08:00', 50, 46, { flaw: 'hot' })], [C(22, 100, '01:15', 145, 42.6, { flaw: 'wireless', source: 'wireless', cool: 14 }), C(41, 63, '18:30', 35, 34, { flaw: 'gain' })], [morning, usb],
+  ];
+  const passes = c => !current.filter || (current.filter === 'hot' ? c.hottest >= 40 : !c.running && !c.flaw);
+  const dayPicture = (w = en) => {
+    const slot = 266 / 14, y = t => 18 + 112 * (1 - (Math.max(20, t) - 20) / 28), x = d => 30 + (d + .5) * slot, peaks = days.map(charges => Math.max(...charges.map(c => c.hottest))), top = peaks.indexOf(Math.max(...peaks));
+    return card(`<div class="lu-soft">${w.last14}</div><h3>${w.hotDays(peaks.filter(t => t >= 40).length)}</h3><div class="lu-soft">${w.eachDay}</div><svg class="lu-svg lu-days" viewBox="0 0 296 150" height="150" style="margin-top:8px;cursor:pointer;touch-action:pan-y">${zone(w.hotOnes, '40°', y(40), 4, y(40), 296)}<text x="0" y="${y(20) + 1}">20°</text><path d="M30 ${y(20)}H296" stroke="var(--line)"/>
+      ${days.map((charges, d) => `<g data-day="${d}"><rect x="${30 + d * slot}" y="4" width="${slot}" height="${y(20) - 4}" fill="transparent"/>${charges.length ? `<rect x="${x(d) - 5.5}" y="${y(peaks[d])}" width="11" height="${y(20) - y(peaks[d])}" rx="4" fill="${small(peaks[d])}" opacity="${charges.some(passes) ? 1 : .2}"/>` : ''}</g>`).join('')}
+      <text class="lu-point" x="${Math.min(278, x(top))}" y="${y(peaks[top]) - 5}" text-anchor="middle">${degrees(peaks[top], w).replace(' °C', '°')}</text>
+      <g class="lu-ends">${[...w.letters].map((letter, d) => `<text x="${x(d)}" y="146" text-anchor="middle" ${d === 13 ? 'style="fill:var(--on);font-weight:600"' : ''}>${letter}</text>`).join('')}</g><text class="lu-named lu-point" y="147" text-anchor="middle"></text></svg>`);
+  };
+  const filters = (w = en) => `<div class="lu-chips">${[[w.hotOnes, 'hot'], [w.used, 'used']].map(([text, name]) => `<span class="${name === current.filter ? 'lu-on' : ''}" data-filter="${name}">${name === current.filter ? icon('yes') : ''}${text}</span>`).join('')}<button class="lu-plain" title="Go to a month" data-go="Charges|Months">${icon('calendar', 24)}</button></div>`;
+  const dayGroup = (name, charges, w = en, extra = '') => {
+    const shown = charges.filter(passes);
+    return shown.length ? `<div class="lu-day" id="${dayId(name)}">${name}</div><div class="lu-card" style="padding:0 16px">${[...shown].sort((a, b) => b.order - a.order).map(c => item(c, w)).join('')}${extra}</div>` : '';
+  };
+  days.forEach(charges => charges.forEach(c => { c.order = c.begin + c.minutes > 1440 ? c.begin - 1440 : c.begin; }));
+  const names = ['Fri 11 Dec', 'Sat 12 Dec', 'Sun 13 Dec', 'Mon 14 Dec', 'Tue 15 Dec', 'Wed 16 Dec', 'Thu 17 Dec', 'Fri 18 Dec', 'Sat 19 Dec', 'Sun 20 Dec', 'Mon 21 Dec', 'Tue 22 Dec', 'Yesterday', 'Today'];
+  days.forEach((charges, d) => charges.forEach(c => { c.day = names[d]; }));
+  const gap = `<div class="lu-item lu-gap" data-go="Settings|Charges missed">${st('warn', 'warn', '1 charge missed')}<span style="flex:1"></span>${icon('next')}</div>`;
+  const newest = () => names.map((name, d) => dayGroup(name, days[d], en, d === 11 && !current.filter ? gap : '')).reverse().join('');
+  const old = [[C(28, 88, '21:10', 95, 35.5)], [C(19, 85, '06:50', 100, 33), C(62, 80, '17:30', 30, 32, { flaw: 'gain' })], [C(35, 91, '07:05', 90, 34)]];
+  old.push([C(41, 90, '18:20', 85, 41.4)], [C(25, 85, '07:00', 95, 42)]);
+  const oldNames = ['Mon 8 Sep 2025', 'Sun 7 Sep 2025', 'Sat 6 Sep 2025', 'Fri 5 Sep 2025', 'Thu 4 Sep 2025'];
+  old.forEach((charges, d) => charges.forEach(c => { c.order = c.begin; c.day = oldNames[d]; }));
+  const scrolled = () => list(filters() + oldNames.map((name, i) => dayGroup(name, old[i])).join(''));
+  const months = { 2026: [['December', 27], ['November', 34], ['October', 36], ['September', 31], ['August', 33], ['July', 35], ['June', 30], ['May', 32], ['April', 29], ['March', 34], ['February', 28], ['January', 33]], 2025: [['December', 35], ['November', 31], ['October', 34], ['September', 22]] };
+  const monthSheet = () => `<div class="lu-scrim" data-go="Charges|A year back"></div><div class="lu-sheet-up"><h3>Go to a month</h3><div class="lu-months">${Object.keys(months).reverse().map(year => `<div class="lu-soft">${year}</div>${months[year].map(([name, count]) => `<div class="lu-row lu-pick" data-go="Charges|A year back"><span style="color:var(--on)">${name}</span><b class="lu-soft">${count} charges</b></div>`).join('')}`).join('')}</div></div>`;
+  const sessionStates = {
+    'List': () => list(dayPicture() + filters() + newest()),
+    'A year back': scrolled,
+    'Months': scrolled,
+    'Empty': () => list(card(`<div style="display:flex;gap:16px;align-items:center">${miniCell(0, '', 72)}<div><h3>No charges yet</h3><div class="lu-soft">Plug in to record the first one</div></div></div>`)),
+    'German': () => list(dayPicture(de) + filters(de) + dayGroup('Heute', days[13], de) + dayGroup('Gestern', days[12], de) + dayGroup('Di 22. Dez.', days[11], de)),
+  };
+
+  // ---------- One session ----------
+  const session = ({ c, when, use, old: noReadings }) => {
+    const x = t => 30 + t / c.minutes * 284, levelY = l => 6 + 130 * (1 - l / 100), heatY = t => 18 + 92 * (1 - (Math.max(20, t) - 20) / 28), id = `h${ids++}`;
+    const line = c.readings.map((r, i) => `${i ? 'L' : 'M'}${x(r.t)} ${heatY(r.temp)}`).join(''), peak = c.readings.reduce((best, r) => r.temp > best.temp ? r : best);
+    // The colour of the line comes from its height, by the same steps as everywhere.
+    const chart = noReadings ? '' : `<div data-scrub='${JSON.stringify({ readings: c.readings, begin: c.begin, minutes: c.minutes })}' style="touch-action:pan-y">
+        <div class="lu-head" style="margin:16px 0 4px"><h3>Level</h3><b class="lu-read" style="font-weight:500"></b></div>
+        <div style="position:relative"><svg class="lu-svg" viewBox="0 0 320 142" height="142">${[0, 50, 100].map(l => `<text x="0" y="${levelY(l) + 4}">${l}%</text><path d="M30 ${levelY(l)}H320" stroke="var(--line)"/>`).join('')}${levelArea(c, x, levelY)}</svg>
+          <h3 style="margin:12px 0 4px !important">Temperature</h3>
+          <svg class="lu-svg" viewBox="0 0 320 134" height="134"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${heatY(20)}" y2="${heatY(48)}">${(dark ? ramps.dark : ramps.small).map(([t, color]) => `<stop offset="${(t - 20) / 28}" stop-color="#${color}"/>`).join('')}</linearGradient></defs>${zone('Hot', '40°', heatY(40), 4, heatY(40), 320)}<text x="0" y="${heatY(20) + 1}">20°</text><path d="M30 ${heatY(20)}H320" stroke="var(--line)"/>
+            <path d="${line}" fill="none" stroke="url(#${id})" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(peak.t)}" cy="${heatY(peak.temp)}" r="6" fill="${small(peak.temp)}" stroke="var(--bg)" stroke-width="2"/><text class="lu-point" x="${Math.min(300, Math.max(52, x(peak.t)))}" y="${heatY(peak.temp) + (peak.temp > 33 && peak.temp < 40 ? 22 : -10)}" text-anchor="middle">${degrees(peak.temp).replace(' °C', '°')}</text>
+            ${[0, .5, 1].map((k, i) => `<text x="${[30, 172, 314][i]}" y="130" text-anchor="${['start', 'middle', 'end'][i]}">${clock(c.begin + c.minutes * k)}</text>`).join('')}</svg><div class="lu-cursor"></div></div></div>`;
+    const about = c.live ? '' : 'about ', gapText = c.live ? 'seconds apart' : 'up to 15 min apart';
+    return `<div class="lu-scene"><div class="lu-state lu-num">${c.from}% to ${c.to}%</div><div class="lu-act">${when} ${c.running ? 'since ' + clock(c.begin) : clock(c.begin) + '–' + clock(c.begin + c.minutes)}</div><div class="lu-soft">${span(c.minutes)} on ${c.source === 'wireless' ? 'a wireless' : c.source === 'USB' ? 'a USB' : 'an AC'} charger</div><div style="margin-top:8px">${verdict([c])}</div>
+      ${chart || `<svg class="lu-svg" viewBox="0 0 320 56" height="56" style="margin-top:20px"><rect width="320" height="32" rx="12" fill="var(--lift)"/><rect x="${3.2 * c.from}" width="${3.2 * (c.to - c.from)}" height="32" rx="10" fill="${small(c.hottest)}"/>${[c.from, c.to].map((l, i) => `<text class="lu-point" x="${l * 3.2}" y="50" text-anchor="${i ? 'end' : 'start'}">${l}%</text>`).join('')}</svg><div class="lu-soft" style="margin-top:8px">Charts are kept for 90 days</div>`}</div>
+      ${list(card(`${noReadings ? row('Hottest', degrees(c.hottest)) : ''}${row('Average', degrees(c.average))}${c.hot ? row('At 40 °C or more', about + span(c.hot)) : ''}${c.over85 ? row('At 85% or more', about + span(c.over85)) : ''}${row('Readings', `${c.readings.length}, ${gapText}`)}${c.flaw || c.running ? '' : row('Capacity', '3,353 mAh')}${row('Health estimate', use)}`))}`;
+  };
+  const watched = charge({ from: 34, to: 88, start: '07:10', minutes: 81, cold: 29.8, peak: 36.4, cool: 9, every: .5 });
+  // The page of any charge. The reasons are those of assess() in SessionAssessment.kt.
+  const page = c => {
+    const flaws = { gain: 'gain below 30%', wireless: 'wireless', hot: '45 °C or more', short: 'under 10 min' };
+    return session({ c, when: c.dayBefore ? 'Mon 21 Dec' : c.day || 'Today', old: /20\d\d/.test(c.day), use: c.running ? 'Needs a gain of 30%' : c.flaw ? `Not used, ${flaws[c.flaw]}` : 'Used' });
+  };
+  let opened = null;
+  const oneStates = Object.fromEntries(Object.entries({ 'Good': morning, 'Too hot': days[11][1], 'Watched live': watched, 'Running': c62, 'Small gain': days[12][1], 'Wireless': days[12][0], 'Old charge': old[0][0] })
+    .map(([name, c]) => [name, () => page(opened || c)]));
+
+  // ---------- Health: the points give the figure and the trend, by the rules of the app ----------
+  const DESIGN = 3700, mah = v => v.toLocaleString('en');
+  const quantile = (values, part) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * part))];
+  const trendOf = (points, months) => {
+    if (points.length < 6) return { says: 'More charges are needed', note: 'It needs 6 charges over 60 days' };
+    const older = points.slice(0, points.length / 2), newer = points.slice(-points.length / 2), spread = v => (quantile(v, .75) - quantile(v, .25)) / quantile(v, .5);
+    if (Math.max(spread(older), spread(newer)) > .1) return { says: 'Too noisy to tell', note: `From ${points.length} charges` };
+    const falls = [.25, .5, .75].map(p => 100 * (1 - quantile(newer, p) / quantile(older, p)));
+    return falls[1] >= 4 ? { sure: true, says: `About ${Math.round(falls[1])}% lower in ${months} months`, note: `Between ${Math.round(Math.min(...falls))} and ${Math.round(Math.max(...falls))}%, from ${points.length} charges` }
+      : { sure: true, says: `Stable over ${months} months`, note: `From ${points.length} charges` };
+  };
+  // A charge stands at its date, so the points are not evenly apart.
+  const placed = count => Array.from({ length: count }, (_, i) => Math.min(1, Math.max(0, (i + .3 * Math.sin(i * 2.7)) / (count - 1))));
+  const trend = (points, dates, months, unknown) => {
+    const { says, note, sure } = trendOf(points, months), words = `<div class="lu-soft">Change over time</div><h3>${says}</h3><div class="lu-soft">${note}</div>`;
+    if (!points.length) return card(words);
+    const id = `t${ids++}`, line = heat(29, true), at = placed(points.length), many = points.length > 30, x = i => 40 + at[i] * 250;
+    const part = v => v / DESIGN * 100, low = unknown ? Math.floor(Math.min(...points) / 100) * 100 - 300 : Math.min(70, Math.floor((part(Math.min(...points)) - 4) / 10) * 10), high = unknown ? low + 600 : 104;
+    const at0 = v => 12 + 138 * (1 - (v - low) / (high - low)), y = v => at0(unknown ? v : part(v));
+    const path = points.map((_, i) => `${i ? 'L' : 'M'}${x(i)} ${y(quantile(points.slice(Math.max(0, i - 4), i + 1), .5))}`).join('');
+    const scale = unknown ? [low, low + 300, high].map(v => `<text x="0" y="${at0(v) + 4}">${mah(v)}</text><path d="M36 ${at0(v)}H296" stroke="var(--line)"/>`).join('')
+      : `${zone('Worn', '80%', at0(80), at0(80), 150, 296)}<text x="0" y="${at0(100) - 3}">New</text><text x="0" y="${at0(100) + 11}">100%</text><path d="M30 ${at0(100)}H296" stroke="var(--line)"/>`;
+    return card(`${words}<svg class="lu-svg" viewBox="0 0 296 176" height="176" style="margin-top:12px">${scale}
+      ${points.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${many ? 2.5 : 4}" fill="var(--on)" opacity="${many ? .3 : .4}"/>`).join('')}
+      ${sure ? `<path d="${path}" fill="none" stroke="${line}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+      ${dates.map((d, i) => `<text x="${[36, 165, 296][i]}" y="172" text-anchor="${['start', 'middle', 'end'][i]}">${d}</text>`).join('')}</svg>
+      <div class="lu-key"><span><i style="width:8px;height:8px;background:var(--on);opacity:.45"></i>${unknown ? 'One charge, in mAh' : 'One charge'}</span>${sure ? `<span><i style="width:18px;height:4px;background:${line}"></i>Trend</span>` : ''}</div>`);
+  };
+  const health = ({ points, reading, dates, months, unknown, missed }) => {
+    const five = reading ? [reading] : points.slice(-5), middle = quantile(five, .5), low = quantile(five, .25), high = quantile(five, .75), part = v => Math.round(v / DESIGN * 100), percent = part(middle);
+    // The limits of BatteryHealth.kt: worn below 80%, very worn below 70%. A range that crosses a limit gets the milder word.
+    const [says, action] = unknown ? ['Battery capacity'] : reading ? ['First estimate'] : part(high) < 70 ? ['Very worn', 'Consider a replacement'] : part(high) < 80 ? ['Worn', 'Replace it if it no longer lasts the day'] : part(low) < 80 ? ['Nearly worn'] : ['Holds its charge well'];
+    return `<div class="lu-scene"><div class="lu-state lu-num" style="font-size:28px">${action ? `<span class="lu-warn">${icon('warn', 28)}</span>` : ''}${says}</div>${action ? `<div class="lu-act">${action}</div>` : ''}<div class="lu-soft">Estimated by the phone</div>
+      <div class="lu-hero">${cell({ level: unknown ? null : percent, color: heat(29), big: unknown ? mah(middle) : percent + '%', over: unknown ? 'mAh' : 'About', unknown })}
+        ${unknown ? `<div class="lu-tag" style="top:92px"><b>Capacity when new</b><span>Needed for health %</span><div style="margin-top:12px">${button('pencil', 'Set', 'Opens Settings at Capacity when new', 'Settings|No capacity')}</div></div>`
+          : `<div class="lu-tag" style="top:0"><b>When new</b><span>${mah(DESIGN)} mAh</span></div><div class="lu-tag" style="top:${Math.max(48, atLevel(percent) - 4)}px"><b>Now</b><span>${mah(middle)} mAh</span></div>`}
+        <div class="lu-temp"><div class="lu-num">412</div><div class="lu-soft">Charge cycles</div></div></div>
+      ${missed ? `<div class="lu-row" style="min-height:48px"><span>${st('warn', 'warn', '2 charges missed')}</span>${button('settings', 'Settings', 'Opens Settings at Background recording', 'Settings|Charges missed')}</div>` : ''}
+      ${reading ? row('Based on', 'The reading now') + row('Range', 'After 3 charges') : row(`From ${five.length} charges`, unknown ? `${mah(low)} to ${mah(high)} mAh` : part(low) === part(high) ? `${part(low)}%` : `${part(low)} to ${part(high)}%`)}</div>${list(trend(points, dates, months, unknown))}`;
+  };
+  const steady = { points: [3370, 3340, 3390, 3350, 3330, 3380, 3360, 3320, 3370, 3300, 3390, 3310, 3360, 3340], dates: ['Aug', 'Oct', 'Dec'], months: 4 }, half = ['Jun', 'Sep', 'Dec'];
+  const healthStates = {
+    'Stable': () => health(steady),
+    'Many charges': () => health({ points: Array.from({ length: 85 }, (_, i) => Math.round(3380 - .4 * i + 90 * (Math.abs(Math.sin(i * 127.1) * 43758.5) % 1 - .5))), dates: half, months: 6 }),
+    'First weeks': () => health({ points: [], reading: 3380 }),
+    'Nearly worn': () => health({ points: [3180, 3150, 3200, 3160, 3170, 3140, 3180, 3060, 3040, 2990, 3010, 2890, 2960, 2920], dates: half, months: 6 }),
+    'Lower': () => health({ points: [3500, 3470, 3520, 3480, 3490, 3460, 3500, 3420, 3400, 3330, 3370, 3290, 3340, 3310], dates: half, months: 6 }),
+    'Worn': () => health({ points: [2960, 2930, 2980, 2940, 2950, 2920, 2960, 2850, 2830, 2780, 2800, 2740, 2790, 2745], dates: half, months: 6 }),
+    'Very worn': () => health({ points: [2520, 2490, 2540, 2500, 2510, 2480, 2530, 2400, 2380, 2300, 2350, 2260, 2340, 2280], dates: half, months: 6 }),
+    'Too noisy': () => health({ points: [3500, 3120, 3420, 3100, 3540, 3260, 3100, 3480, 3210, 3390], dates: ['Aug', 'Oct', 'Dec'], months: 4 }),
+    'No capacity when new': () => health({ points: [3390, 3370, 3350, 3360, 3340], dates: ['1 Dec', '9 Dec', '17 Dec'], unknown: true }),
+    'Charges missed': () => health({ ...steady, missed: true }),
+  };
+
+  // ---------- Settings ----------
+  const toggle = (label, on, go, dead) => `<div class="lu-row" style="min-height:48px;${dead ? 'opacity:.45' : ''}"><span style="color:var(--on)">${label}</span><i class="lu-sw ${on ? '' : 'lu-off'}" role="switch" aria-checked="${on}" aria-label="${label}" ${go && !dead ? `data-go="${go}" style="cursor:pointer"` : ''}></i></div>`;
+  const heatSteps = off => `<svg class="lu-svg" height="52" style="${off ? 'opacity:.4' : ''}">${scaleBar(23)}${[[40, 'Hot, 40 °C', 12], [43, 'Very hot, 43 °C', 48]].map(([t, text, y]) => `<path d="M0 0v14" stroke="var(--on)" stroke-width="2" style="transform:translate(${scaleAt(t)}%,19px)"/><text x="${scaleAt(t)}%" y="${y}" text-anchor="middle">${text}</text>`).join('')}</svg>`;
+  const settings = ({ on = true, blocked, missed, restricted, records = true, capacity = '3700', wrong }) => list(card(`<h3>Alarm and warnings</h3>${blocked ? `<div class="lu-row" style="min-height:48px"><span>${st('warn', 'warn', 'Notifications are off')}</span>${button('bell', 'Allow', 'Allows notifications, so the alarm can ring', 'Settings|Heat warnings on')}</div>` : ''}
+      <div class="lu-row" style="min-height:48px"><span style="color:var(--on)">Alarm sound</span>${button('open', 'Open', "Opens Android's sound page for the alarm")}</div>
+      ${toggle('Warn about heat', on, on ? 'Settings|Heat warnings off' : 'Settings|Heat warnings on', blocked)}<div style="padding:0 16px 4px">${heatSteps(!on || blocked)}</div><div class="lu-soft" style="${!on || blocked ? 'opacity:.45' : ''}">Also when warm for long near full</div>`)
+    + card(`<h3>Background recording</h3>${toggle('Record charges', records, records ? 'Settings|Recording off' : 'Settings|Heat warnings on')}<div class="lu-row" style="min-height:48px"><span>Battery use</span><b>${restricted ? 'Restricted' : 'Optimized'}</b>${button('open', 'Open', "Opens Android's page for Battery Lumen")}</div>${!records ? st('warn', 'warn', 'No alarm while the app is closed') : restricted ? st('warn', 'warn', 'Android blocks it: choose Unrestricted') : missed ? st('warn', 'warn', 'Charges missed: choose Unrestricted') : st('info', '', 'Choose Unrestricted to keep it running')}`)
+    + card(`<h3>Capacity when new</h3><div class="lu-field"><small>Capacity in mAh</small>${capacity}</div>${wrong ? st('warn', 'warn', 'Enter 1,000 to 20,000 mAh') : `<div class="lu-soft">On the phone's data sheet</div>`}`));
+  const settingStates = { 'Heat warnings on': () => settings({}), 'Heat warnings off': () => settings({ on: false }), 'Notifications off': () => settings({ blocked: true }), 'Charges missed': () => settings({ missed: true }), 'Recording off': () => settings({ records: false }), 'Blocked by Android': () => settings({ restricted: true }), 'No capacity': () => settings({ capacity: '' }), 'Wrong capacity': () => settings({ capacity: '370', wrong: true }) };
+
+  const german = [[/(\d)\.(\d °C)/g, '$1,$2'], [/(\d),(\d{3})/g, '$1.$2'], ['Consider a replacement', 'Ein Austausch ist sinnvoll'], ['Very worn', 'Stark verschlissen'], ['Estimated by the phone', 'Vom Telefon geschätzt'], ['When new', 'Als er neu war'], ['>Now<', '>Jetzt<'], ['Charge cycles', 'Ladezyklen'], [/>About</g, '>Etwa<'], ['>Range<', '>Bereich<'], [/(\d+) to (\d+)%/g, '$1 bis $2%'], ['Based on', 'Grundlage'], ['From 5 charges', 'Aus 5 Ladungen'], ['Change over time', 'Verlauf'], [/About (\d+)% lower in 6 months/, 'Etwa $1% weniger in 6 Monaten'], [/Between (\d+) and (\d+)%, from 14 charges/, 'Zwischen $1 und $2%, aus 14 Ladungen'], ['One charge', 'Eine Ladung'], ['>Worn<', '>Alt<'], ['>New<', '>Neu<'], ['>Dec<', '>Dez.<'],
+    ['Hot for about', 'Heiß für etwa'], ['Health estimate', 'Zustandsschätzung'], ['Not used, wireless', 'Nicht genutzt, kabellos'], [/ 1 h</g, ' 1 Std.<'], ['on a wireless charger', 'auf kabellosem Ladegerät'], ['Yesterday', 'Gestern'], [/2 h 25 min/, '2 Std. 25 Min.'], ['>Level<', '>Stand<'], ['>Temperature<', '>Temperatur<'], ['>Hot<', '>Heiß<'], ['Average', 'Mittelwert'], ['At 40 °C or more', 'Ab 40 °C'], ['At 85% or more', 'Ab 85%'], [/about (\d+ Std\.)/g, 'etwa $1'], ['about 25 min', 'etwa 25 Min.'], ['Readings<', 'Messwerte<'], ['up to 15 min apart', 'alle 15 Min. oder öfter'],
+    ['Alarm and warnings', 'Alarm und Warnungen'], ['>Warn about heat', '>Bei Hitze warnen'], ['Hot, 40', 'Heiß, 40'], ['Very hot, 43', 'Sehr heiß, 43'], ['Also when warm for long near full', 'Auch wenn lange warm und fast voll'], ['Alarm sound', 'Alarmton'], [/Open</g, 'Öffnen<'], ['Background recording<', 'Aufzeichnung im Hintergrund<'], ['>Record charges', '>Ladevorgänge aufzeichnen'], ['Battery use', 'Akku'], ['Optimized', 'Optimiert'], ['Choose Unrestricted to keep it running', '„Nicht eingeschränkt“ hält sie aktiv'], ['Capacity when new<', 'Kapazität im Neuzustand<'], ['Capacity in mAh', 'Kapazität in mAh'], ["On the phone's data sheet", 'Im Datenblatt des Telefons']];
+  const inGerman = html => german.reduce((text, [from, to]) => text.replace(from, to), html);
+  healthStates.German = () => inGerman(healthStates['Very worn']());
+  oneStates.German = () => inGerman(page(days[12][0])).replace(/(\d+)% to (\d+)%/, '$1% bis $2%');
+  settingStates.German = () => inGerman(settings({}));
+
+  const screens = { Now: ['Now', nowStates], Charges: ['Charges', sessionStates], Charge: ['Charge', oneStates, 'Charges'], Health: ['Battery health', healthStates], Settings: ['Settings', settingStates, 'Now'] };
+  const tints = { Now: { Hot: 42, German: 42, 'Hot, unplugged': 42, Severe: 46 } };
+  const tintOf = (name, state) => name === 'Charge' && (opened ? opened.hottest >= 40 : /Wireless|German|Too hot/.test(state)) ? 42.6 : tints[name]?.[state] ?? 30;
+  // The menu of today without the charge target, which is the alarm on Now.
+  const settingsNow = { 'Recording off': 'Recording off', 'Alarm off': 'Notifications off', 'Alarm blocked': 'Blocked by Android', 'Did not ring': 'Blocked by Android', 'Charges missed': 'Charges missed', 'No capacity when new': 'No capacity' };
+  const menu = () => `<div class="lu-shade" data-more></div><div class="lu-menu"><div class="lu-row" data-go="Settings|${settingsNow[current.state] || 'Heat warnings on'}"><span>Settings</span></div><hr>${row('Language', 'English')}${row('Theme', 'System')}<hr>${row('Export charges (CSV)', '')}${row('Export all data (JSON)', '')}</div>`;
+  const phone = (name, state, theme) => {
+    dark = theme === 'dark';
+    healthCard = `<div class="lu-card" data-go="Health|Stable" style="display:flex;gap:16px;align-items:center;cursor:pointer">${miniCell(90, heat(29, true), 64)}<div style="flex:1"><div class="lu-soft">Battery health</div><div class="lu-num" style="font-size:24px;line-height:32px">About 90%</div><div>Holds its charge well</div></div>${icon('next')}</div>`;
+    const [title, states, parent] = screens[name], local = state === 'German' ? { Now: 'Jetzt', Health: 'Zustand', Charges: 'Ladevorgänge', Charge: 'Ladevorgang', 'Battery health': 'Akkuzustand', Settings: 'Einstellungen' } : {}, cut = name === 'Charges' && /year|Months/.test(state), rolls = name === 'Charges' && !sheet && !solo && state === 'List';
+    const tabs = [['Now', 'battery'], ['Health', 'heart'], ['Charges', 'history'], ['Info', 'info']];
+    // The status bar takes 24 of the 780 px and the tab bar 80.
+    return `<div class="lu-phone ${dark ? 'lu-dark' : ''}" style="--heat:${heat(tintOf(name, state))};--fold:${parent ? 756 : 676}px"><div class="lu-body ${/Now|Health/.test(name) ? '' : 'lu-calm'} ${rolls ? 'lu-rolls' : ''}" ${cut ? 'style="height:var(--fold);overflow:hidden"' : ''}>
+        <div class="lu-top">${parent ? `<button class="lu-plain" title="Back" data-back>${icon('back')}</button>` : ''}<span>${local[title] || title}</span><button class="lu-plain" title="More options" data-more>${icon('more')}</button></div>
+        ${states[state](state)}${cut || rolls ? '' : '<div class="lu-fold"></div>'}</div>
+      ${parent ? '' : `<div class="lu-nav">${tabs.map(([t, g]) => `<div class="${t === name ? 'lu-on' : ''}" ${t === 'Info' ? '' : `data-go="${t}|" style="cursor:pointer"`}><i>${icon(g)}</i>${local[t] || t}</div>`).join('')}</div>`}${state === 'Months' ? monthSheet() : ''}${current.menu ? menu() : ''}</div>`;
+  };
+
+  // Back leads to the page the person came from, with its filter and its place in the list.
+  const trail = [];
+  const listAt = () => document.querySelector('.lu-rolls')?.scrollTop ?? 0;
+  const dayId = name => `lu-day-${name.replace(/\W/g, '')}`;
+  const goToDay = (d, behavior) => document.querySelectorAll('.lu-rolls').forEach(body => {
+    const target = names.slice(0, d + 1).reverse().map(name => body.querySelector(`#${dayId(name)}`)).find(Boolean);
+    if (target) body.scrollTo({ top: target.offsetTop - 104, behavior });
+  });
+  const wire = redraw => {
+    const go = (screen, state, charge = null) => {
+      const next = state || Object.keys(screens[screen][1])[0];
+      delete current.menu;
+      // A switch turned on again also repairs the page the person came from.
+      if (next === 'Heat warnings on' && /Recording off|Alarm off/.test(trail.at(-1)?.state)) trail.at(-1).state = 'Charging';
+      if (screens[screen][2] && screen !== current.screen) trail.push({ ...current, opened, at: listAt() });
+      else if (!screens[screen][2]) trail.length = 0;
+      opened = charge;
+      current = { screen, state: next, filter: screen === current.screen ? current.filter : null };
+      redraw();
+    };
+    for (const b of document.querySelectorAll('[data-step]')) b.onclick = () => { alarms[current.state] = Math.min(100, Math.max(50, alarms[current.state] + Number(b.dataset.step))); redraw(); };
+    for (const e of document.querySelectorAll('[data-go]')) e.onclick = () => go(...e.dataset.go.split('|'));
+    for (const e of document.querySelectorAll('[data-more]')) e.onclick = () => { current.menu = !current.menu; redraw(); };
+    // A filter keeps the day the person looks at, or the next older one that passes it.
+    for (const e of document.querySelectorAll('[data-filter]')) e.onclick = () => {
+      const at = listAt(), body = e.closest('.lu-body'), seen = at < 300 ? null : [...body.querySelectorAll('.lu-day')].find(day => day.offsetTop >= at + 90)?.id;
+      current.filter = current.filter === e.dataset.filter ? null : e.dataset.filter;
+      redraw();
+      if (seen) goToDay(names.findIndex(name => dayId(name) === seen));
+    };
+    for (const e of document.querySelectorAll('[data-back]')) e.onclick = () => {
+      const last = trail.pop() ?? { screen: screens[current.screen][2], at: 0 };
+      opened = last.opened ?? null;
+      current = { screen: last.screen, state: last.state || Object.keys(screens[last.screen][1])[0], filter: last.filter };
+      redraw();
+      document.querySelectorAll('.lu-rolls').forEach(body => { body.scrollTop = last.at; });
+    };
+    for (const e of document.querySelectorAll('[data-charge]')) e.onclick = () => {
+      const c = drawn[e.dataset.charge];
+      go('Charge', c.running ? 'Running' : c.flaw === 'wireless' ? 'Wireless' : /20\d\d/.test(c.day) ? 'Old charge' : c.flaw === 'hot' ? 'Too hot' : c.flaw ? 'Small gain' : 'Good', c);
+    };
+    for (const body of document.querySelectorAll('.lu-rolls')) body.onscroll = () => body.classList.toggle('lu-stuck', body.querySelector('.lu-chips').offsetTop > 300 && body.scrollTop > body.querySelector('.lu-card').offsetHeight);
+    for (const picture of document.querySelectorAll('.lu-days')) {
+      const columns = [...picture.querySelectorAll('[data-day]')], named = picture.querySelector('.lu-named');
+      const show = day => {
+        columns.forEach((g, d) => g.firstChild.setAttribute('fill', d === day ? 'var(--lift)' : 'transparent'));
+        picture.querySelector('.lu-ends').style.visibility = day == null ? '' : 'hidden';
+        named.textContent = day == null ? '' : `${names[day]}, ${days[day].length ? degrees(Math.max(...days[day].map(c => c.hottest))) : 'no charge'}`;
+        if (day != null) named.setAttribute('x', Math.min(232, Math.max(92, 30 + (day + .5) * 266 / 14)));
+      };
+      const dayAt = e => { const box = picture.getBoundingClientRect(); return Math.min(13, Math.max(0, Math.floor(((e.clientX - box.left) / box.width * 296 - 30) / (266 / 14)))); };
+      picture.onpointermove = picture.onpointerdown = e => show(dayAt(e));
+      picture.onpointerleave = () => show(null);
+      picture.onclick = e => {
+        const d = dayAt(e);
+        // A day that the filter hides opens without the filter.
+        if (!days[d].some(passes)) { current.filter = null; redraw(); }
+        goToDay(d, 'smooth');
+      };
+    }
+    for (const box of document.querySelectorAll('[data-scrub]')) {
+      const { readings, begin, minutes } = JSON.parse(box.dataset.scrub), cursor = box.querySelector('.lu-cursor'), area = cursor.parentNode;
+      const place = r => {
+        cursor.style.left = `calc(${(30 + r.t * 284 / minutes) / 320 * 100}% - 1px)`;
+        cursor.style.visibility = 'visible';
+        box.querySelector('.lu-read').textContent = `${clock(begin + r.t)}, ${r.level}%, ${degrees(r.temp)}`;
+      };
+      const nearest = t => readings.reduce((best, r) => Math.abs(r.t - t) < Math.abs(best.t - t) ? r : best);
+      area.onpointermove = area.onpointerdown = e => { const r = area.getBoundingClientRect(); place(nearest(((e.clientX - r.left) / r.width * 320 - 30) / 284 * minutes)); };
+      area.onpointerleave = () => { cursor.style.visibility = 'hidden'; box.querySelector('.lu-read').textContent = ''; };
+    }
+  };
+
+  const query = new URLSearchParams(location.search), stage = $('lu-stage'), sheet = query.get('sheet'), solo = query.get('solo');
+  let current = { screen: query.get('screen') || 'Now', state: query.get('state') || 'Charging', filter: query.get('filter') };
+  if (sheet || solo) {
+    ['lu-screens', 'lu-states', 'lu-notes'].forEach(id => $(id).remove());
+    const shown = solo ? [current.state] : Object.keys(screens[current.screen][1]).slice(Number(query.get('from') || 0)).slice(0, 4);
+    stage.innerHTML = `<div class="lu-sheet">${shown.map(n => `<div><p class="lu-cap">${current.screen}: ${n}</p>${phone(current.screen, n, sheet || solo)}</div>`).join('')}</div>`;
+    wire(() => {});
+    return;
+  }
+  const bar = (id, options, on, pick) => $(id).replaceChildren(...options.map(name => {
+    const b = document.createElement('button');
+    b.textContent = name; b.setAttribute('aria-pressed', String(name === on)); b.onclick = () => pick(name);
+    return b;
+  }));
+  const draw = () => {
+    drawn.length = 0;
+    bar('lu-screens', Object.keys(screens), current.screen, name => { opened = null; trail.length = 0; current = { screen: name, state: Object.keys(screens[name][1])[0] }; draw(); });
+    if (typeof sendPrompt === 'function') {
+      const open = document.createElement('button');
+      open.textContent = 'Open in browser';
+      open.onclick = () => sendPrompt('Open the sketch specs/sketches/stage-2-3-screens.html in the browser pane.');
+      $('lu-screens').append(open);
+    }
+    bar('lu-states', Object.keys(screens[current.screen][1]), current.state, name => { opened = null; trail.length = 0; current = { screen: current.screen, state: name }; draw(); });
+    stage.innerHTML = `<div class="lu-pair">${['dark', 'light'].map(t => `<div>${phone(current.screen, current.state, t)}</div>`).join('')}</div>`;
+    wire(draw);
+  };
+  draw();
+})();
+</script>
+</body>
+</html>

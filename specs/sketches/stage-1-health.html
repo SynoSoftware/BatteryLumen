@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Battery Lumen sketch: stage 1 screens</title>
+</head>
+<body>
+<!--
+Who opens it: the owner of the phone opens Health a few days after installing, to learn
+whether the battery still holds its charge and whether the app saw enough charges to say so.
+The same person opens Info once to see what the app can know on this phone, and Settings once
+to see that the app records in the background and to stop Android from blocking it.
+
+The page draws whole screens at 360 px, the width of the test phone. Address parameters:
+screen and state pick one screen; solo=light or solo=dark shows one phone at full size;
+sheet=light or sheet=dark with from=0 lays four states of the screen side by side.
+-->
+<style>
+  .bl-root { font-family: Roboto, "Segoe UI", system-ui, sans-serif; }
+  .bl-root * { box-sizing: border-box; }
+  .bl-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .bl-bar button {
+    font: 500 13px/20px Roboto, "Segoe UI", system-ui, sans-serif !important;
+    padding: 6px 12px !important; border-radius: 999px !important; cursor: pointer;
+    border: 1px solid #BACAC5 !important; background: #fff !important; color: #0B1326 !important;
+  }
+  .bl-bar button[aria-pressed="true"] { background: #006B5F !important; color: #fff !important; border-color: #006B5F !important; }
+  .bl-pair { display: flex; gap: 12px; align-items: flex-start; }
+  .bl-pair > div { zoom: .9; }
+  .bl-sheet { display: flex; gap: 20px; align-items: flex-start; }
+  .bl-caption { font: 500 12px/16px Roboto, "Segoe UI", system-ui, sans-serif; opacity: .7; margin: 0 0 6px; }
+
+  .bl-phone {
+    --bg: #F4FBF8; --chrome: #F7FBF9;
+    --card: #E9EFEC; --card-low: #F1F6F4; --card-high: #E2E9E6; --card-highest: #DDE4E1; --lowest: #fff;
+    --on: #0B1326; --on-variant: #2D3449; --primary: #006B5F; --on-primary: #fff;
+    --outline: rgba(186, 202, 197, .65); --outline-strong: rgba(186, 202, 197, .9); --field: #3C4A5F;
+    --caution: #B46A00; --track: #DDE4E1;
+    width: 360px; background: var(--bg); color: var(--on); border-radius: 24px; overflow: hidden;
+    border: 1px solid #c9d2cf; display: flex; flex-direction: column;
+  }
+  .bl-phone.bl-dark {
+    --bg: #0B1326; --chrome: #07101F;
+    --card: #171F33; --card-low: #131B2E; --card-high: #222A3D; --card-highest: #2D3449; --lowest: #060E20;
+    --on: #D4D9E1; --on-variant: #BACAC5; --primary: #57F1DB; --on-primary: #060E20;
+    --outline: rgba(34, 42, 61, .9); --outline-strong: #2D3449; --field: #3C4A5F;
+    --caution: #FFB875; --track: #2D3449;
+    border-color: #222A3D;
+  }
+  .bl-phone svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .bl-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--chrome); }
+  .bl-top-title { font: 500 20px/28px Roboto, "Segoe UI", system-ui, sans-serif; flex: 1; }
+  .bl-iconbtn { width: 24px; height: 24px; color: var(--on-variant); }
+  .bl-iconbtn svg { width: 24px; height: 24px; }
+  .bl-body { position: relative; min-height: var(--fold); padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .bl-fold { position: absolute; left: 0; right: 0; top: var(--fold); border-top: 1px dashed #d9730d; pointer-events: none; }
+  .bl-fold::after { content: "first screenful ends"; position: absolute; right: 4px; top: -15px; font: 400 11px/14px Roboto, "Segoe UI", system-ui, sans-serif; color: #d9730d; }
+  .bl-nav { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--card-low); padding: 12px 0 16px; }
+  .bl-nav div { text-align: center; font: 500 12px/16px Roboto, "Segoe UI", system-ui, sans-serif; color: var(--on-variant); }
+  .bl-nav div.bl-on { color: var(--on); }
+  .bl-nav i { display: grid; place-items: center; width: 64px; height: 32px; border-radius: 16px; margin: 0 auto 4px; }
+  .bl-nav i svg { width: 24px; height: 24px; }
+  .bl-nav .bl-on i { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+
+  .bl-card { position: relative; background: var(--card); border: 1px solid var(--outline); border-radius: 28px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .bl-card.bl-quiet { background: var(--card-low); border-radius: 24px; border-color: color-mix(in srgb, var(--primary) 35%, transparent); gap: 10px; }
+  .bl-head { display: flex; align-items: center; gap: 12px; }
+  .bl-badge { width: 34px; height: 34px; flex: none; border-radius: 12px; background: var(--card-high); border: 1px solid var(--outline); color: var(--primary); display: grid; place-items: center; }
+  .bl-badge svg { width: 18px; height: 18px; }
+  .bl-title { font: 500 22px/30px Roboto, "Segoe UI", system-ui, sans-serif; }
+  .bl-title-m { font: 500 18px/26px Roboto, "Segoe UI", system-ui, sans-serif; }
+  .bl-sub { font: 400 14px/20px Roboto, "Segoe UI", system-ui, sans-serif; color: var(--on-variant); }
+  .bl-answer { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 500 36px/44px Roboto, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+  .bl-verdict { font: 500 16px/24px Roboto, "Segoe UI", system-ui, sans-serif; margin-top: -8px; }
+  .bl-rows { display: flex; flex-direction: column; gap: 8px; }
+  .bl-row { display: flex; align-items: center; gap: 8px; min-height: 20px; font: 400 14px/20px Roboto, "Segoe UI", system-ui, sans-serif; }
+  .bl-row .bl-l { flex: 1; color: var(--on-variant); white-space: nowrap; }
+  .bl-row .bl-v { font-weight: 500; white-space: nowrap; }
+  .bl-pill { font: 500 11px/16px Roboto, "Segoe UI", system-ui, sans-serif; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--outline-strong); background: var(--card-highest); color: var(--on-variant); white-space: nowrap; }
+  .bl-pill.bl-est { background: var(--lowest); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 75%, transparent); }
+  .bl-pill.bl-mea { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 38%, transparent); }
+  .bl-pill.bl-exp { background: #FFE0BB; color: #7a4700; border-color: #FFE0BB; }
+  .bl-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 400 14px/20px Roboto, "Segoe UI", system-ui, sans-serif; }
+  .bl-line > svg { width: 20px; height: 20px; color: var(--on-variant); }
+  .bl-line.bl-warn > svg { color: var(--caution); }
+  .bl-line.bl-good > svg { color: var(--primary); }
+  .bl-line span { flex: 1 1 120px; min-width: 0; }
+  .bl-btn {
+    font: 500 14px/20px Roboto, "Segoe UI", system-ui, sans-serif !important; color: var(--on) !important;
+    background: var(--card-high) !important; border: 1px solid var(--outline-strong) !important;
+    border-radius: 999px !important; padding: 6px 14px 6px 10px !important; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+  }
+  .bl-btn svg { width: 20px; height: 20px; }
+  .bl-btn.bl-w { min-width: 92px; }
+  .bl-switch { display: inline-block; width: 52px; height: 32px; flex: none; border-radius: 16px; background: var(--primary); position: relative; }
+  .bl-switch::after { content: ""; position: absolute; right: 4px; top: 4px; width: 24px; height: 24px; border-radius: 12px; background: var(--on-primary); }
+  .bl-switch.bl-off { background: var(--card-highest); box-shadow: inset 0 0 0 2px var(--field); }
+  .bl-switch.bl-off::after { right: auto; left: 8px; top: 8px; width: 16px; height: 16px; background: var(--field); }
+  .bl-chips { display: flex; gap: 8px; }
+  .bl-chip { font: 500 14px/20px Roboto, "Segoe UI", system-ui, sans-serif; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--outline-strong); color: var(--on-variant); }
+  .bl-chip.bl-on { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--on); border-color: transparent; }
+  .bl-field { position: relative; border: 1px solid var(--field); border-radius: 4px; padding: 16px; font: 400 16px/24px Roboto, "Segoe UI", system-ui, sans-serif; }
+  .bl-field label { position: absolute; left: 12px; top: -8px; padding: 0 4px; background: var(--card); font: 400 12px/16px Roboto, "Segoe UI", system-ui, sans-serif; color: var(--on-variant); }
+  .bl-note { font: 400 12px/16px Roboto, "Segoe UI", system-ui, sans-serif; color: var(--on-variant); }
+  .bl-signal { display: grid; grid-template-columns: 20px 1fr auto; column-gap: 8px; align-items: center; font: 400 14px/20px Roboto, "Segoe UI", system-ui, sans-serif; }
+  .bl-signal svg { width: 20px; height: 20px; }
+  .bl-signal b { font-weight: 500; white-space: nowrap; }
+  .bl-signal em { grid-column: 2 / 4; font: 400 12px/16px Roboto, "Segoe UI", system-ui, sans-serif; font-style: normal; color: var(--on-variant); }
+  .bl-yes { color: var(--primary); }
+  .bl-no { color: var(--on-variant); }
+  .bl-odd { color: var(--caution); }
+  .bl-grade { display: grid; grid-template-columns: 96px 1fr; column-gap: 12px; align-items: center; font: 400 14px/20px Roboto, "Segoe UI", system-ui, sans-serif; color: var(--on-variant); }
+  .bl-grade .bl-pill { justify-self: start; }
+  .bl-rule { display: grid; grid-template-columns: 26px 1fr; column-gap: 8px; font: 400 14px/20px Roboto, "Segoe UI", system-ui, sans-serif; color: var(--on-variant); }
+  .bl-rule .bl-pill { padding: 5px 8px; justify-self: start; align-self: start; }
+  .bl-rule b { font-weight: 500; color: var(--on); display: block; }
+  .bl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .bl-tile { background: var(--card); border: 1px solid var(--outline); border-radius: 24px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .bl-tile small { font: 500 11px/16px Roboto, "Segoe UI", system-ui, sans-serif; color: var(--on-variant); text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+  .bl-tile b { font: 500 22px/30px Roboto, "Segoe UI", system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bl-today { border: 1px dashed var(--outline-strong); border-radius: 24px; padding: 16px; font: 400 14px/20px Roboto, "Segoe UI", system-ui, sans-serif; color: var(--on-variant); }
+  .bl-chart { display: block; width: 100%; height: 200px; }
+  .bl-chart text { font: 400 11px Roboto, "Segoe UI", system-ui, sans-serif; fill: var(--on-variant); stroke: none; }
+  .bl-new { outline: 2px dashed #d9730d; outline-offset: 3px; }
+  .bl-new[data-n]::before { content: attr(data-n); position: absolute; right: -9px; top: -9px; width: 20px; height: 20px; border-radius: 10px; background: #d9730d; color: #fff; font: 500 12px/20px Roboto, "Segoe UI", system-ui, sans-serif; text-align: center; z-index: 1; }
+  .bl-notes { font: 400 13px/20px Roboto, "Segoe UI", system-ui, sans-serif; margin-top: 16px; }
+  .bl-notes h4 { font: 500 13px/20px Roboto, "Segoe UI", system-ui, sans-serif; margin: 12px 0 4px; }
+  .bl-notes ol, .bl-notes ul { margin: 0; padding-left: 20px; }
+  @media (prefers-color-scheme: dark) {
+    .bl-bar button { background: #171F33 !important; color: #D4D9E1 !important; border-color: #2D3449 !important; }
+  }
+</style>
+
+<div class="bl-root">
+  <div class="bl-bar" id="bl-screens"></div>
+  <div class="bl-bar" id="bl-states"></div>
+  <div id="bl-stage"></div>
+
+  <div class="bl-notes" id="bl-notes">
+    <p>An orange number marks a change. The orange line marks where the first screenful ends on the test phone (360 by 780).</p>
+    <h4>Changes</h4>
+    <ol>
+      <li>Health card: the answer leads, with its Estimated mark beside it. One grey line names the source. The facts stand in rows, the same rows in every state. The Now screen's health summary uses the same block.</li>
+      <li>Health card: a doubt about the figure stands directly under the figure. "Charges missed" stands under the facts, with the button that goes to its cause in Settings.</li>
+      <li>Trend card: the confidence mark, the session count and the closing sentence go, because the card above shows them. The subtitle is one line.</li>
+      <li>Info: "What this phone reports" comes first and replaces "Device capabilities", which was last and folded. A value that is missing or not plausible shows what follows from it.</li>
+      <li>Info: the four grade marks stand in one column, and each grade is one line.</li>
+      <li>Info and Settings: the heading under the top bar goes. It repeated the title, and its sentence about Settings ("how Battery Lumen appears") is no longer true.</li>
+      <li>Settings: new card "Background recording". The switch, Android's battery setting with the button that opens it, and one line that says what the state means and what to choose.</li>
+      <li>Settings: each card's subtitle and the note under the capacity field are one line.</li>
+      <li>Now: one first-start card at the top. It holds the alarm permission, which was the last card of the screen, and the line about background recording.</li>
+    </ol>
+    <h4>What today's screens show that the sketch leaves out</h4>
+    <ul>
+      <li>Health: the Low, Medium or High confidence mark. The Range row says the same in numbers.</li>
+      <li>Health: "Insufficient data" with a progress bar. The phone's own figure shows from the first reading, and "Based on" says how many charges it rests on.</li>
+      <li>Health: "Capacity reference". It is the "Design capacity" row.</li>
+      <li>Info: per signal, the Android source, "Available on some devices", the rule and the fallback. The observed value and its consequence replace them.</li>
+    </ul>
+    <h4>Ideas not chosen</h4>
+    <ul>
+      <li>Two cards, "What the phone reports" and "What it means": one answer in two places.</li>
+      <li>A checklist of evidence with the answer last: the person reads a list before the answer.</li>
+      <li>A dial with zones at 80% and 70%: decoration, and it suggests more precision than a gauge figure has.</li>
+    </ul>
+    <h4>New work this sketch needs</h4>
+    <ul>
+      <li>A line component: an icon and one line, with an optional button. The app has none; I checked AppCard, QuietCard, LabelValueRow, PlainBadge and EvidenceBadge.</li>
+      <li>A row with the label at the left and the value at the right. Today's LabelValueRow puts the value under the label.</li>
+      <li>A neutral button with a leading icon. Today's only button is Material's filled "Allow notifications".</li>
+      <li>"Edit" and "Settings" open the Settings screen at the card they name.</li>
+    </ul>
+    <h4>Not drawn</h4>
+    <ul>
+      <li>German, French and Portuguese. A line with a button puts the button on a second row when the text is too long.</li>
+      <li>The rest of the Now screen, which does not change. Its three tiles are drawn as the code makes them at 360 px: "Temperature" and "Charging" do not fit. That is today's fault, computed from the code and not seen on a phone. It belongs to the Now screen's own sketch in stage 3.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(() => {
+  const svg = inner => `<svg viewBox="0 0 24 24">${inner}</svg>`;
+  const icon = {
+    heart: svg('<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>'),
+    warn: svg('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+    charging: svg('<path d="M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/><path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1"/><path d="m11 7-3 5h4l-3 5"/><line x1="22" x2="22" y1="11" y2="13"/>'),
+    full: svg('<rect width="16" height="10" x="2" y="7" rx="2"/><line x1="22" x2="22" y1="11" y2="13"/><line x1="6" x2="6" y1="11" y2="13"/><line x1="10" x2="10" y1="11" y2="13"/><line x1="14" x2="14" y1="11" y2="13"/>'),
+    open: svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
+    pencil: svg('<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>'),
+    yes: svg('<path d="M20 6 9 17l-5-5"/>'),
+    no: svg('<path d="M5 12h14"/>'),
+    info: svg('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
+    gear: svg('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),
+    history: svg('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>'),
+    thermometer: svg('<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>'),
+    zap: svg('<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>'),
+    bell: svg('<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>'),
+    bellOff: svg('<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742"/><path d="m2 2 20 20"/><path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"/>'),
+    more: svg('<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>'),
+    x: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+  };
+  icon.odd = icon.warn;
+
+  const mark = n => n ? ` bl-new" data-n="${n}` : '';
+  const head = (glyph, title, sub, big) =>
+    `<div class="bl-head"><div class="bl-badge">${icon[glyph]}</div><div><div class="${big ? 'bl-title' : 'bl-title-m'}">${title}</div><div class="bl-sub">${sub}</div></div></div>`;
+  const button = (glyph, word, tip, wide) => `<button class="bl-btn${wide ? ' bl-w' : ''}" title="${tip}">${icon[glyph]}${word}</button>`;
+  const rows = list => `<div class="bl-rows">${list.map(([label, value, control]) =>
+    `<div class="bl-row"><span class="bl-l">${label}</span><span class="bl-v">${value}</span>${control || ''}</div>`).join('')}</div>`;
+  const line = (glyph, text, control, isWarning) =>
+    `<div class="bl-line${isWarning ? ' bl-warn' : ''}">${icon[glyph]}<span>${text}</span>${control || ''}</div>`;
+  const warn = (text, control) => line('warn', text, control, true);
+  const estimated = '<span class="bl-pill bl-est">Estimated</span>';
+
+  // ---------- Health ----------
+  const edit = button('pencil', 'Edit', 'Opens Settings at Design capacity');
+  const settingsButton = button('gear', 'Settings', 'Opens Settings at Background recording');
+  const source = 'Reported by the phone';
+  const hero = ({ title, sub, answer, verdict, doubt, facts, note, warnings = [] }) =>
+    `<div class="bl-card${mark(1)}">
+       ${head('heart', title, sub, true)}
+       ${answer ? `<div class="bl-answer">${answer}${estimated}</div>` : ''}
+       ${verdict ? `<div class="bl-verdict">${verdict}</div>` : ''}
+       ${doubt ? `<div class="bl-new" data-n="2" style="position:relative;margin-top:-4px">${warn(doubt)}</div>` : ''}
+       ${rows(facts)}
+       ${note ? `<div class="bl-sub">${note}</div>` : ''}
+       ${warnings.length ? `<div class="bl-rows bl-new" data-n="2" style="position:relative">${warnings.join('')}</div>` : ''}
+     </div>`;
+  const trend = (points, base = 3200) => {
+    const x = i => 44 + i * (270 / (points.length - 1));
+    const y = v => 20 + (1 - (v - base) / 600) * 140;
+    const path = points.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(0)} ${y(v).toFixed(0)}`).join(' ');
+    return `<div class="bl-card${mark(3)}" style="gap:16px">
+       <div><div class="bl-title-m">Battery health trend</div><div class="bl-sub">Capacity after each useful charge</div></div>
+       <svg class="bl-chart" viewBox="0 0 328 200" preserveAspectRatio="none">
+         ${[0, 200, 400, 600].map(step => base + step).map(v => `<text x="0" y="${y(v) + 4}">${v.toLocaleString('en-US')}</text><path d="M44 ${y(v)}H320" style="stroke:var(--outline-strong);stroke-width:1"/>`).join('')}
+         <path d="${path}" style="stroke:var(--primary);stroke-width:3"/>
+         ${['2 Dec', '9 Dec', '16 Dec', '23 Dec'].map((d, i) => `<text x="${44 + i * 84}" y="186">${d}</text>`).join('')}
+       </svg>
+     </div>`;
+  };
+  const cycles = ['Charge cycles', '412'];
+  const noDesign = ['Design capacity', 'Not set', edit];
+  const design = ['Design capacity', '3,700 mAh', edit];
+  const healthy = {
+    title: 'Battery health', sub: source, answer: 'About 90%', verdict: 'Holds its charge well',
+    facts: [['Range', '89 to 92%'], ['Capacity', '3,340 mAh'], ['Based on', '5 of 7 charges'], ['Trend', 'Stable'], cycles, design],
+  };
+  const falling = [3390, 3370, 3350, 3360, 3340];
+  const health = {
+    'No figure': hero({ title: 'No capacity figure', sub: 'This phone does not report it', facts: [cycles], note: 'Advice, alarm and ledger work fully' }),
+    'First day': hero({ title: 'Battery capacity', sub: source, answer: '3,340 mAh',
+      facts: [['Range', 'After 3 charges'], ['Based on', 'The reading now'], cycles, noDesign] }),
+    'Capacity': hero({ title: 'Battery capacity', sub: source, answer: '3,340 mAh',
+      facts: [['Range', '3,280 to 3,400 mAh'], ['Based on', '5 of 7 charges'], ['Trend', 'Stable'], cycles, noDesign] }) + trend(falling),
+    'Health': hero({ title: 'Battery health', sub: source, answer: 'About 80%',
+      facts: [['Range', '78 to 83%'], ['Capacity', '2,960 mAh'], ['Based on', '5 of 7 charges'], ['Trend', 'Stable'], cycles, design] }) + trend([3300, 3280, 3260, 3270, 3250]),
+    'Verdict': hero(healthy) + trend(falling),
+    'Charges missed': hero({ ...healthy, warnings: [warn('2 charges missed', settingsButton)] }) + trend(falling),
+    'No wear tracking': hero({ title: 'Battery capacity', sub: source, answer: '3,700 mAh',
+      doubt: 'This phone may not track wear',
+      facts: [['Range', '3,698 to 3,702 mAh'], ['Based on', '6 of 6 charges'], ['Trend', 'Stable'], cycles, design] }) + trend([3700, 3700, 3700, 3700, 3700]),
+    'Too low': hero({ title: 'Battery health', sub: source, answer: 'About 52%', doubt: 'Design capacity may be wrong',
+      facts: [['Range', '50 to 54%'], ['Capacity', '2,340 mAh'], ['Based on', '3 of 3 charges'], ['Trend', 'Stable'], ['Charge cycles', '40'], ['Design capacity', '4,500 mAh', edit]] }) + trend([2350, 2330, 2340], 2000),
+  };
+
+  // ---------- Info ----------
+  const signal = ([state, name, value, consequence]) =>
+    `<div class="bl-signal"><span class="bl-${state}">${icon[state]}</span><span>${name}</span><b>${value}</b>${consequence ? `<em>${consequence}</em>` : ''}</div>`;
+  const grade = (kind, name, text) => `<div class="bl-grade"><span class="bl-pill bl-${kind}">${name}</span><span>${text}</span></div>`;
+  const rule = (kind, letter, title, text) => `<div class="bl-rule"><span class="bl-pill bl-${kind}">${letter}</span><span><b>${title}</b>${text}</span></div>`;
+  const info =
+    `<div class="bl-card${mark(4)}" style="border-radius:24px">
+       ${head('full', 'What this phone reports', 'Read just now')}
+       ${[
+         ['yes', 'Temperature', '31.2 °C'],
+         ['yes', 'Voltage', '4,312 mV'],
+         ['odd', 'Current', 'Not plausible', 'Time to target uses the level only'],
+         ['no', 'Charge counter', 'Not reported', 'No capacity figure on this phone'],
+         ['yes', 'Charge cycles', '412'],
+         ['yes', 'Condition, by Android', 'Good'],
+         ['no', 'Health %, by Android', 'Not reported', 'Only system apps can read it'],
+       ].map(signal).join('')}
+     </div>
+     <div class="bl-card${mark(5)}" style="border-radius:24px">
+       <div class="bl-head"><div class="bl-badge">${icon.info}</div><div class="bl-title-m">Evidence grades</div></div>
+       ${grade('mea', 'Measured', 'Read from the phone')}
+       ${grade('est', 'Estimated', 'Calculated from readings')}
+       ${grade('inf', 'Inferred', 'Readings plus model rules')}
+       ${grade('exp', 'Experimental', 'Not used for any claim')}
+     </div>
+     <div class="bl-card" style="border-radius:24px">
+       <div class="bl-head"><div class="bl-badge">${icon.history}</div><div class="bl-title-m">Model rules</div></div>
+       ${rule('inf', 'I', 'Thermal stress', 'Higher temperature and dwell time increase stress while charging.')}
+       ${rule('est', 'E', 'Charge model', 'Heat and dwell time both matter when the phone is charging.')}
+       ${rule('inf', 'I', 'Session quality', 'Weak sessions are kept for history but not used for health.')}
+     </div>`;
+
+  // ---------- Settings ----------
+  const chips = (list, on) => `<div class="bl-chips">${list.map(c => `<span class="bl-chip${c === on ? ' bl-on' : ''}">${c}</span>`).join('')}</div>`;
+  const openButton = button('open', 'Open', 'Opens Android\'s battery setting for Battery Lumen');
+  const recording = ({ on = true, use = 'Optimized', note }) =>
+    `<div class="bl-card${mark(7)}">
+       ${head('charging', 'Background recording', 'Reads the battery while charging')}
+       ${rows([
+         ['Record charges', '', `<span class="bl-switch${on ? '' : ' bl-off'}" role="switch" aria-checked="${on}" aria-label="Record charges"></span>`],
+         ['Battery use', use, openButton],
+       ])}
+       ${note || ''}
+     </div>`;
+  const settings = state =>
+    `<div class="bl-card${mark(8)}">${head('full', 'Charge target', 'Alerts at this level')}${chips(['80%', '85%', '90%', '100%'], '85%')}</div>
+     ${recording(state)}
+     <div class="bl-card">${head('heart', 'Design capacity', 'Turns capacity into health %')}
+       <div class="bl-field"><label>Reference capacity</label>3700</div><div class="bl-note" style="margin-top:-8px;padding-left:16px">Leave blank if unknown</div></div>
+     <div class="bl-card">${head('thermometer', 'Temperature unit', 'For every temperature shown')}${chips(['Celsius', 'Fahrenheit'], 'Celsius')}<div class="bl-note">Preview: 31.2 °C</div></div>
+     <div class="bl-card">${head('gear', 'Theme', 'Light, dark or as the phone')}${chips(['System', 'Light', 'Dark'], 'System')}</div>`;
+  const settingsStates = {
+    'Optimized': settings({ note: line('info', 'Choose Unrestricted to keep it running') }),
+    'Stopped by Android': settings({ note: warn('Android stopped it: choose Unrestricted') }),
+    'Unrestricted': settings({ use: 'Unrestricted', note: `<div class="bl-line bl-good">${icon.yes}<span>Keeps running with the app closed</span></div>` }),
+    'Off': settings({ on: false, note: warn('No alarm while the app is closed') }),
+  };
+
+  // ---------- Now ----------
+  const tile = (glyph, name, value) => `<div class="bl-tile"><div class="bl-badge">${icon[glyph]}</div><small>${name}</small><b>${value}</b></div>`;
+  const notice = (glyph, tone, title, sub, control) =>
+    `<div class="bl-head"><div class="bl-badge"${tone ? ` style="color:var(--${tone})"` : ''}>${icon[glyph]}</div>
+       <div style="flex:1"><div class="bl-row"><span class="bl-v">${title}</span></div><div class="bl-note">${sub}</div></div>${control}</div>`;
+  const firstStart = needsPermission =>
+    `<div class="bl-card bl-quiet${mark(9)}">
+       ${needsPermission ? notice('bellOff', 'caution', 'Alarm is off', 'Needs notifications', button('bell', 'Allow', 'Allows notifications, so the alarm can show', true)) : ''}
+       ${notice('history', '', 'Records while charging', 'Nothing leaves the phone', button('yes', 'OK', 'Closes this note', true))}
+     </div>`;
+  const nowRest =
+    `<div class="bl-card" style="gap:16px">
+       <div class="bl-row"><span class="bl-l" style="font:500 11px/16px Roboto,'Segoe UI',system-ui,sans-serif">Charging risk</span><span class="bl-pill">Inferred</span></div>
+       <div class="bl-head" style="gap:14px"><div class="bl-badge">${icon.charging}</div><div><div style="font:500 28px/36px Roboto,'Segoe UI',system-ui,sans-serif;color:var(--primary)">Low stress</div><div style="font:400 16px/24px Roboto,'Segoe UI',system-ui,sans-serif;color:var(--on-variant)">Cool and below the target</div></div></div>
+       <div style="border-radius:24px;padding:14px;font:500 20px/28px Roboto,'Segoe UI',system-ui,sans-serif;background:color-mix(in srgb,var(--primary) 16%,transparent);border:1px solid color-mix(in srgb,var(--primary) 38%,transparent)">Keep charging</div>
+     </div>
+     <div class="bl-today">Charge target card, as today.</div>
+     <div><div class="bl-title">Live telemetry</div><div class="bl-sub">Read from the phone</div></div>
+     <div class="bl-tiles">${tile('thermometer', 'Temperature', '31.2 °C')}${tile('full', 'Level', '62%')}${tile('zap', 'Status', 'Charging')}</div>
+     <div class="bl-today">Health summary, daily summary and decision details follow, as today.</div>`;
+  const now = {
+    'First start': firstStart(true) + nowRest,
+    'Permission given': firstStart(false) + nowRest,
+  };
+
+  const screens = {
+    Health: { title: 'Battery Health', glyph: 'heart', tab: 'Health', states: health },
+    Info: { title: 'Info', glyph: 'info', tab: 'Info', states: { 'Info': info } },
+    Settings: { title: 'Settings', glyph: 'gear', tab: null, states: settingsStates },
+    Now: { title: 'Now', glyph: 'charging', tab: 'Now', states: now },
+  };
+  const tabs = [['Now', 'charging'], ['Health', 'heart'], ['Ledger', 'history'], ['Info', 'info']];
+  const phone = (screenName, stateName, theme) => {
+    const screen = screens[screenName];
+    // The test phone shows 780 px: the status bar takes 24, the top bar 62 and the tab bar 80.
+    const fold = screen.tab ? 614 : 694;
+    const nav = screen.tab ? `<div class="bl-nav">${tabs.map(([name, glyph]) => `<div${name === screen.tab ? ' class="bl-on"' : ''}><i>${icon[glyph]}</i>${name}</div>`).join('')}</div>` : '';
+    return `<div class="bl-phone${theme === 'dark' ? ' bl-dark' : ''}" style="--fold:${fold}px">
+       <div class="bl-top"><div class="bl-badge">${icon[screen.glyph]}</div><div class="bl-top-title">${screen.title}</div>${screen.tab ? '' : `<span class="bl-iconbtn">${icon.x}</span>`}<span class="bl-iconbtn">${icon.more}</span></div>
+       <div class="bl-body">${screen.states[stateName]}<div class="bl-fold"></div></div>
+       ${nav}</div>`;
+  };
+
+  const query = new URLSearchParams(location.search);
+  const stage = document.getElementById('bl-stage');
+  const sheet = query.get('sheet'), solo = query.get('solo');
+  if (sheet || solo) {
+    for (const id of ['bl-screens', 'bl-states', 'bl-notes']) document.getElementById(id).remove();
+  }
+  if (sheet) {
+    const screenName = query.get('screen');
+    const names = Object.keys(screens[screenName].states).slice(Number(query.get('from') || 0)).slice(0, 4);
+    stage.innerHTML = `<div class="bl-sheet">${names.map(name => `<div><p class="bl-caption">${screenName}: ${name}</p>${phone(screenName, name, sheet)}</div>`).join('')}</div>`;
+    return;
+  }
+  if (solo) {
+    stage.innerHTML = phone(query.get('screen'), query.get('state'), solo);
+    return;
+  }
+
+  let current = { screen: query.get('screen') || 'Health', state: query.get('state') || 'Charges missed' };
+  const bar = (id, names, selected, onPick) => {
+    const element = document.getElementById(id);
+    element.replaceChildren(...names.map(name => {
+      const pick = document.createElement('button');
+      pick.textContent = name;
+      pick.setAttribute('aria-pressed', String(name === selected));
+      pick.onclick = () => onPick(name);
+      return pick;
+    }));
+    return element;
+  };
+  const draw = () => {
+    const screensBar = bar('bl-screens', Object.keys(screens), current.screen, name => {
+      current = { screen: name, state: Object.keys(screens[name].states)[0] };
+      draw();
+    });
+    if (typeof sendPrompt === 'function') {
+      const open = document.createElement('button');
+      open.textContent = 'Open in browser';
+      open.onclick = () => sendPrompt('Open the sketch specs/sketches/stage-1-health.html in the browser pane.');
+      screensBar.append(open);
+    }
+    bar('bl-states', Object.keys(screens[current.screen].states), current.state, name => {
+      current.state = name;
+      draw();
+    });
+    stage.innerHTML = `<div class="bl-pair">
+      <div><p class="bl-caption">Light</p>${phone(current.screen, current.state, 'light')}</div>
+      <div><p class="bl-caption">Dark</p>${phone(current.screen, current.state, 'dark')}</div></div>`;
+  };
+  draw();
+})();
+</script>
+</body>
+</html>
