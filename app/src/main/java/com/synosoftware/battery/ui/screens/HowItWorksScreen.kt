@@ -1,33 +1,39 @@
 package com.synosoftware.battery.ui.screens
 
-import androidx.compose.foundation.*
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text as AppText
 import com.synosoftware.battery.R
+import com.synosoftware.battery.data.preferences.TemperatureUnit
+import com.synosoftware.battery.domain.BatterySnapshot
 import com.synosoftware.battery.domain.EvidenceGrade
-import com.synosoftware.battery.domain.DeviceCapability
+import com.synosoftware.battery.domain.Signal
+import com.synosoftware.battery.domain.SignalState
+import com.synosoftware.battery.domain.stateOf
 import com.synosoftware.battery.i18n.T
 import com.synosoftware.battery.i18n.asString
+import com.synosoftware.battery.i18n.signalLossText
+import com.synosoftware.battery.i18n.signalText
+import com.synosoftware.battery.i18n.signalValueText
+import com.synosoftware.battery.ui.components.AppCard
 import com.synosoftware.battery.ui.components.EvidenceBadge
 import com.synosoftware.battery.ui.components.IconBadge
-import com.synosoftware.battery.ui.components.LabelValueRow
-import com.synosoftware.battery.ui.components.SectionHeader
 import com.synosoftware.battery.ui.model.BatteryUiState
+import com.synosoftware.battery.ui.theme.caution
 
 @Composable
 fun HowItWorksScreen(
     state: BatteryUiState,
     contentPadding: PaddingValues,
 ) {
-    var capabilitiesExpanded by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -36,77 +42,37 @@ fun HowItWorksScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            SectionHeader(
-                title = T(R.string.info_title),
-                subtitle = T(R.string.info_subtitle),
+            SignalCard(
+                snapshot = state.currentSnapshot,
+                temperatureUnit = state.preferences.temperatureUnit,
             )
         }
 
         item {
-            RegistryCard(
-                iconRes = R.drawable.lucide_info,
-                title = T(R.string.info_grades_title),
-            ) {
-                GradeRow(
-                    grade = EvidenceGrade.MEASURED,
-                    body = T(R.string.info_grades_measured_body),
-                )
-                GradeRow(
-                    grade = EvidenceGrade.ESTIMATED,
-                    body = T(R.string.info_grades_estimated_body),
-                )
-                GradeRow(
-                    grade = EvidenceGrade.INFERRED,
-                    body = T(R.string.info_grades_inferred_body),
-                )
-                GradeRow(
-                    grade = EvidenceGrade.EXPERIMENTAL,
-                    body = T(R.string.info_grades_experimental_body),
-                )
+            InfoCard(iconRes = R.drawable.lucide_info, title = T(R.string.info_grades_title)) {
+                GradeRow(EvidenceGrade.MEASURED, R.string.info_grades_measured_body)
+                GradeRow(EvidenceGrade.ESTIMATED, R.string.info_grades_estimated_body)
+                GradeRow(EvidenceGrade.INFERRED, R.string.info_grades_inferred_body)
+                GradeRow(EvidenceGrade.EXPERIMENTAL, R.string.info_grades_experimental_body)
             }
         }
 
         item {
-            RegistryCard(
-                iconRes = R.drawable.lucide_history,
-                title = T(R.string.info_models_title),
-            ) {
+            InfoCard(iconRes = R.drawable.lucide_history, title = T(R.string.info_models_title)) {
                 RuleRow(
-                    title = T(R.string.info_models_thermal_title),
-                    body = T(R.string.info_models_thermal_body),
-                    grade = EvidenceGrade.INFERRED,
+                    EvidenceGrade.INFERRED,
+                    R.string.info_models_thermal_title,
+                    R.string.info_models_thermal_body,
                 )
                 RuleRow(
-                    title = T(R.string.info_models_charge_title),
-                    body = T(R.string.info_models_charge_body),
-                    grade = EvidenceGrade.ESTIMATED,
+                    EvidenceGrade.ESTIMATED,
+                    R.string.info_models_charge_title,
+                    R.string.info_models_charge_body,
                 )
                 RuleRow(
-                    title = T(R.string.info_models_session_title),
-                    body = T(R.string.info_models_session_body),
-                    grade = EvidenceGrade.INFERRED,
-                )
-            }
-        }
-
-        item {
-            CapabilityCard(
-                capabilities = state.capabilities,
-                expanded = capabilitiesExpanded,
-                onToggleExpanded = { capabilitiesExpanded = !capabilitiesExpanded },
-            )
-        }
-
-        item {
-            if (state.experimentalMetricsEnabled) {
-                NoteCard(
-                    title = T(R.string.info_experimental_title),
-                    body = T(R.string.info_experimental_desc),
-                )
-            } else {
-                NoteCard(
-                    title = T(R.string.info_experimental_title),
-                    body = T(R.string.info_experimental_disabled),
+                    EvidenceGrade.INFERRED,
+                    R.string.info_models_session_title,
+                    R.string.info_models_session_body,
                 )
             }
         }
@@ -116,169 +82,155 @@ fun HowItWorksScreen(
 }
 
 @Composable
-private fun CapabilityCard(
-    capabilities: List<DeviceCapability>,
-    expanded: Boolean,
-    onToggleExpanded: () -> Unit,
+private fun SignalCard(
+    snapshot: BatterySnapshot?,
+    temperatureUnit: TemperatureUnit,
 ) {
-    RegistryCard(
+    InfoCard(
         iconRes = R.drawable.lucide_battery_full,
-        title = T(R.string.info_capability_title),
+        title = T(R.string.info_signals_title),
+        subtitle = if (snapshot != null) T(R.string.info_signals_subtitle) else T(R.string.waiting_for_battery_data),
     ) {
-        AppText(
-            text = T(R.string.info_capability_subtitle),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppText(
-                text = T(R.string.info_capability_summary, capabilities.size),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FilterChip(
-                selected = expanded,
-                onClick = onToggleExpanded,
-                label = {
-                    AppText(
-                        text = if (expanded) {
-                            T(R.string.info_capability_hide)
-                        } else {
-                            T(R.string.info_capability_show)
-                        },
-                    )
-                },
-            )
-        }
-        if (expanded) {
-            Spacer(Modifier.height(4.dp))
-            capabilities.forEach { capability ->
-                CapabilityRow(capability = capability)
+        if (snapshot != null) {
+            Signal.entries.forEach { signal ->
+                SignalRow(
+                    name = signalText(signal).asString(),
+                    value = signalValueText(snapshot, signal, temperatureUnit).asString(),
+                    state = snapshot.stateOf(signal),
+                    loss = signalLossText(signal)?.asString(),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun RegistryCard(
+private fun SignalRow(
+    name: String,
+    value: String,
+    state: SignalState,
+    loss: String?,
+) {
+    Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // The value names the state in words, so the icon needs no description.
+            Icon(
+                painter = painterResource(
+                    when (state) {
+                        SignalState.REPORTED -> R.drawable.lucide_check
+                        SignalState.MISSING -> R.drawable.lucide_minus
+                        SignalState.IMPLAUSIBLE -> R.drawable.lucide_triangle_alert
+                    },
+                ),
+                contentDescription = null,
+                tint = when (state) {
+                    SignalState.REPORTED -> MaterialTheme.colorScheme.primary
+                    SignalState.MISSING -> MaterialTheme.colorScheme.onSurfaceVariant
+                    SignalState.IMPLAUSIBLE -> MaterialTheme.colorScheme.caution
+                },
+                modifier = Modifier.size(SignalIconSize),
+            )
+            AppText(
+                text = name,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            AppText(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        if (state != SignalState.REPORTED && loss != null) {
+            AppText(
+                text = loss,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = SignalIconSize + 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun InfoCard(
     iconRes: Int,
     title: String,
-    content: @Composable () -> Unit,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-        tonalElevation = 0.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    AppCard {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconBadge(resId = iconRes, contentDescription = null)
+            IconBadge(resId = iconRes, contentDescription = null)
+            Column {
                 AppText(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
+                if (subtitle != null) {
+                    AppText(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            content()
         }
+        content()
     }
 }
 
 @Composable
 private fun GradeRow(
     grade: EvidenceGrade,
-    body: String,
+    @StringRes meaningRes: Int,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        EvidenceBadge(grade = grade)
+        // One width for the four badges, so the four texts start at one edge.
+        Box(Modifier.width(112.dp)) {
+            EvidenceBadge(grade = grade)
+        }
         AppText(
-            text = body,
+            text = T(meaningRes),
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
         )
     }
 }
 
 @Composable
 private fun RuleRow(
-    title: String,
-    body: String,
     grade: EvidenceGrade,
+    @StringRes titleRes: Int,
+    @StringRes bodyRes: Int,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.width(32.dp)) {
             EvidenceBadge(grade = grade, compact = true)
-            AppText(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
         }
-        AppText(
-            text = body,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun CapabilityRow(capability: DeviceCapability) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LabelValueRow(
-            label = capability.label.asString(),
-            value = capability.source.asString(),
-            evidence = capability.availability.asString(),
-            compactEvidence = true,
-        )
-        AppText(
-            text = capability.reliabilityRule.asString(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        AppText(
-            text = T(R.string.fallback_label, capability.fallback.asString()),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun NoteCard(
-    title: String,
-    body: String,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        tonalElevation = 0.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        Column {
             AppText(
-                text = title,
+                text = T(titleRes),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             AppText(
-                text = body,
+                text = T(bodyRes),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
+
+private val SignalIconSize = 20.dp

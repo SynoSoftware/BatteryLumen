@@ -1,168 +1,120 @@
 package com.synosoftware.battery.ui.screens
 
-import androidx.compose.foundation.*
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text as AppText
 import com.synosoftware.battery.R
+import com.synosoftware.battery.data.battery.BatteryUse
 import com.synosoftware.battery.data.preferences.TemperatureUnit
 import com.synosoftware.battery.data.preferences.ThemeMode
-import com.synosoftware.battery.data.temperatureText
+import com.synosoftware.battery.domain.PLAUSIBLE_CAPACITY_MAH
 import com.synosoftware.battery.i18n.T
 import com.synosoftware.battery.i18n.asString
-import com.synosoftware.battery.ui.components.IconBadge
+import com.synosoftware.battery.i18n.batteryUseText
+import com.synosoftware.battery.ui.components.AllowAlarmButton
+import com.synosoftware.battery.ui.components.AppButton
+import com.synosoftware.battery.ui.components.AppCard
+import com.synosoftware.battery.ui.components.CardTitle
+import com.synosoftware.battery.ui.components.ChoiceRow
+import com.synosoftware.battery.ui.components.FactRow
+import com.synosoftware.battery.ui.components.QuietLine
+import com.synosoftware.battery.ui.components.StatusLine
+import com.synosoftware.battery.ui.components.StatusTone
+import com.synosoftware.battery.ui.components.WarningScale
+import com.synosoftware.battery.ui.components.openAlarmSound
 import com.synosoftware.battery.ui.model.BatteryUiState
+import com.synosoftware.battery.ui.model.SettingsCard
+import com.synosoftware.battery.ui.themeLabel
 
+/** [openAt] is the card the list starts at, for a caller that sends the person to one setting. */
 @Composable
 fun SettingsScreen(
     state: BatteryUiState,
-    onTargetSelected: (Int) -> Unit,
+    openAt: SettingsCard,
+    onAccessChanged: () -> Unit,
+    onWarnsAboutHeatChanged: (Boolean) -> Unit,
+    onRecordsInBackgroundChanged: (Boolean) -> Unit,
     onDesignCapacitySelected: (Int?) -> Unit,
     onTemperatureUnitSelected: (TemperatureUnit) -> Unit,
-    onExperimentalMetricsChanged: (Boolean) -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
     contentPadding: PaddingValues,
 ) {
-    var designCapacityText by rememberSaveable { mutableStateOf(state.designCapacityMah?.toString().orEmpty()) }
-    LaunchedEffect(state.designCapacityMah) {
-        val expected = state.designCapacityMah?.toString().orEmpty()
-        if (designCapacityText != expected) {
-            designCapacityText = expected
-        }
-    }
-
+    val preferences = state.preferences
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(contentPadding)
+            .consumeWindowInsets(contentPadding)
+            .imePadding()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        state = rememberLazyListState(initialFirstVisibleItemIndex = openAt.ordinal),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AppText(
-                    text = T(R.string.settings_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                AppText(
-                    text = T(R.string.settings_subtitle),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        item {
-            SettingsCard(
-                iconRes = R.drawable.lucide_battery_full,
-                title = T(R.string.settings_target_title),
-                subtitle = T(R.string.settings_target_description),
-            ) {
-                ChoiceRow(
-                    choices = listOf(80, 85, 90, 100),
-                    selected = state.targetChargePercent,
-                    labelForChoice = { target -> T(R.string.value_percent, target) },
-                    onSelected = onTargetSelected,
-                )
-            }
-        }
-
-        item {
-            SettingsCard(
-                iconRes = R.drawable.lucide_heart,
-                title = T(R.string.settings_design_title),
-                subtitle = T(R.string.settings_design_description),
-            ) {
-                OutlinedTextField(
-                    value = designCapacityText,
-                    onValueChange = { input ->
-                        val digits = input.filter(Char::isDigit)
-                        designCapacityText = digits
-                        onDesignCapacitySelected(digits.toIntOrNull())
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { AppText(T(R.string.settings_design_label)) },
-                    placeholder = { AppText(T(R.string.settings_design_placeholder)) },
-                    supportingText = {
-                        AppText(
-                            text = T(R.string.settings_design_supporting),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
-                )
-            }
-        }
-
-        item {
-            SettingsCard(
-                iconRes = R.drawable.lucide_thermometer,
-                title = T(R.string.settings_temperature_title),
-                subtitle = T(R.string.settings_temperature_description),
-            ) {
-                ChoiceRow(
-                    choices = TemperatureUnit.entries,
-                    selected = state.temperatureUnit,
-                    labelForChoice = { unit ->
-                        when (unit) {
-                            TemperatureUnit.CELSIUS -> T(R.string.settings_temperature_celsius)
-                            TemperatureUnit.FAHRENHEIT -> T(R.string.settings_temperature_fahrenheit)
-                        }
-                    },
-                    onSelected = onTemperatureUnitSelected,
-                )
-                if (state.currentSnapshot != null) {
-                    AppText(
-                        text = T(
-                            R.string.settings_temperature_preview,
-                            temperatureText(state.currentSnapshot.temperatureC, state.temperatureUnit),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        items(SettingsCard.entries.size) { index ->
+            when (SettingsCard.entries[index]) {
+                SettingsCard.ALARM -> CardFrame(T(R.string.settings_alarm_title)) {
+                    AlarmSettings(
+                        showsAlarm = state.access.showsAlarm,
+                        warnsAboutHeat = preferences.warnsAboutHeat,
+                        unit = preferences.temperatureUnit,
+                        onAccessChanged = onAccessChanged,
+                        onWarnsAboutHeatChanged = onWarnsAboutHeatChanged,
                     )
                 }
-            }
-        }
 
-        item {
-            SettingsCard(
-                iconRes = R.drawable.lucide_settings,
-                title = T(R.string.settings_theme_title),
-                subtitle = T(R.string.settings_theme_description),
-            ) {
-                ChoiceRow(
-                    choices = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK),
-                    selected = state.themeMode,
-                    labelForChoice = { mode ->
-                        when (mode) {
-                            ThemeMode.SYSTEM -> T(R.string.settings_theme_system)
-                            ThemeMode.LIGHT -> T(R.string.settings_theme_light)
-                            ThemeMode.DARK -> T(R.string.settings_theme_dark)
-                        }
-                    },
-                    onSelected = onThemeModeSelected,
-                )
-            }
-        }
+                SettingsCard.BACKGROUND_RECORDING -> CardFrame(T(R.string.settings_recording_title)) {
+                    RecordingSettings(
+                        records = preferences.recordsInBackground,
+                        batteryUse = state.access.batteryUse,
+                        missedCharges = state.health.missedChargeCount > 0,
+                        onRecordsChanged = onRecordsInBackgroundChanged,
+                    )
+                }
 
-        item {
-            SettingsCard(
-                iconRes = R.drawable.lucide_zap,
-                title = T(R.string.settings_experimental_title),
-                subtitle = T(R.string.settings_experimental_description),
-            ) {
-                ToggleRow(
-                    label = T(R.string.settings_experimental_toggle),
-                    value = state.experimentalMetricsEnabled,
-                    onValueChanged = onExperimentalMetricsChanged,
-                )
+                SettingsCard.DESIGN_CAPACITY -> CardFrame(T(R.string.settings_design_title)) {
+                    CapacityField(preferences.designCapacityMah, onDesignCapacitySelected)
+                }
+
+                SettingsCard.TEMPERATURE_UNIT -> CardFrame(T(R.string.settings_temperature_title)) {
+                    ChoiceRow(
+                        choices = TemperatureUnit.entries,
+                        selected = preferences.temperatureUnit,
+                        labelForChoice = { unit ->
+                            when (unit) {
+                                TemperatureUnit.CELSIUS -> T(R.string.settings_temperature_celsius)
+                                TemperatureUnit.FAHRENHEIT -> T(R.string.settings_temperature_fahrenheit)
+                            }
+                        },
+                        onSelected = onTemperatureUnitSelected,
+                    )
+                }
+
+                SettingsCard.THEME -> CardFrame(T(R.string.settings_theme_title)) {
+                    ChoiceRow(
+                        choices = ThemeMode.entries,
+                        selected = preferences.themeMode,
+                        labelForChoice = { mode -> T(themeLabel(mode)) },
+                        onSelected = onThemeModeSelected,
+                    )
+                }
             }
         }
 
@@ -171,95 +123,130 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsCard(
-    iconRes: Int,
-    title: String,
-    subtitle: String,
-    content: @Composable ColumnScope.() -> Unit,
+private fun AlarmSettings(
+    showsAlarm: Boolean,
+    warnsAboutHeat: Boolean,
+    unit: TemperatureUnit,
+    onAccessChanged: () -> Unit,
+    onWarnsAboutHeatChanged: (Boolean) -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-        tonalElevation = 0.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                IconBadge(resId = iconRes, contentDescription = null)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    AppText(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    AppText(
-                        text = subtitle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            content()
+    val context = LocalContext.current
+    if (!showsAlarm) {
+        StatusLine(T(R.string.alarm_notifications_off), StatusTone.CAUTION) {
+            AllowAlarmButton(onAnswered = onAccessChanged)
         }
+    }
+    FactRow(label = T(R.string.settings_alarm_sound), value = "") {
+        AppButton(
+            label = T(R.string.action_open),
+            iconRes = R.drawable.lucide_external_link,
+            description = T(R.string.action_open_alarm_sound),
+            onClick = { context.openAlarmSound() },
+        )
+    }
+    SwitchRow(
+        label = T(R.string.settings_heat_switch),
+        checked = warnsAboutHeat,
+        onCheckedChange = onWarnsAboutHeatChanged,
+        // Without notifications no warning can come.
+        enabled = showsAlarm,
+    )
+    WarningScale(unit, isOn = warnsAboutHeat && showsAlarm, Modifier.padding(horizontal = 16.dp))
+    QuietLine(T(R.string.settings_heat_near_full))
+}
+
+/** The whole row takes the touch, so the switch is not a second target. */
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .alpha(if (enabled) 1f else 0.45f),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppText(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+/** Keeps what is typed until it is a possible capacity, and saves only that or an empty field. */
+@Composable
+private fun CapacityField(savedMah: Int?, onChanged: (Int?) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(savedMah?.toString().orEmpty()) }
+    var isFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(savedMah) {
+        // A saved value comes back late, and must not replace what the person types meanwhile.
+        if (!isFocused) text = savedMah?.toString().orEmpty()
+    }
+    fun isPossible(capacityMah: Int?) = capacityMah != null && capacityMah.toDouble() in PLAUSIBLE_CAPACITY_MAH
+    val isWrong = text.isNotEmpty() && !isPossible(text.toIntOrNull())
+
+    OutlinedTextField(
+        value = text,
+        onValueChange = { input ->
+            text = input.filter(Char::isDigit)
+            val capacityMah = text.toIntOrNull()
+            if (text.isEmpty() || isPossible(capacityMah)) onChanged(capacityMah)
+        },
+        modifier = Modifier.fillMaxWidth().onFocusChanged { isFocused = it.isFocused },
+        singleLine = true,
+        isError = isWrong,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        label = { AppText(T(R.string.settings_design_label)) },
+    )
+    if (isWrong) {
+        val limits = PLAUSIBLE_CAPACITY_MAH
+        StatusLine(
+            text = T(R.string.settings_design_error, limits.start.toInt(), limits.endInclusive.toInt()),
+            tone = StatusTone.CAUTION,
+        )
+    } else {
+        QuietLine(T(R.string.settings_design_hint))
     }
 }
 
 @Composable
-private fun <T> ChoiceRow(
-    choices: List<T>,
-    selected: T,
-    labelForChoice: @Composable (T) -> String,
-    onSelected: (T) -> Unit,
+private fun RecordingSettings(
+    records: Boolean,
+    batteryUse: BatteryUse,
+    missedCharges: Boolean,
+    onRecordsChanged: (Boolean) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        choices.forEach { choice ->
-            FilterChip(
-                selected = choice == selected,
-                onClick = { onSelected(choice) },
-                label = { AppText(text = labelForChoice(choice)) },
-            )
-        }
+    val context = LocalContext.current
+    SwitchRow(T(R.string.settings_recording_switch), checked = records, onCheckedChange = onRecordsChanged)
+    FactRow(label = T(R.string.battery_use_label), value = batteryUseText(batteryUse).asString()) {
+        AppButton(
+            label = T(R.string.action_open),
+            iconRes = R.drawable.lucide_external_link,
+            description = T(R.string.action_open_battery_use),
+            onClick = { context.openAppInfo() },
+        )
+    }
+    when {
+        !records -> StatusLine(T(R.string.settings_recording_off), StatusTone.CAUTION)
+        batteryUse == BatteryUse.UNRESTRICTED -> StatusLine(T(R.string.settings_recording_safe), StatusTone.GOOD)
+        batteryUse == BatteryUse.RESTRICTED -> StatusLine(T(R.string.settings_recording_blocked), StatusTone.CAUTION)
+        missedCharges -> StatusLine(T(R.string.settings_recording_missed), StatusTone.CAUTION)
+        else -> StatusLine(T(R.string.settings_recording_may_stop), StatusTone.NEUTRAL)
     }
 }
 
+/** Android's page of this app, which holds its battery setting. No public page opens the setting itself. */
+private fun Context.openAppInfo() {
+    startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+            // The localized context is not an activity, and Android then asks for a new task.
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+}
+
 @Composable
-private fun ToggleRow(
-    label: String,
-    value: Boolean,
-    onValueChanged: (Boolean) -> Unit,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                AppText(
-                    text = label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                AppText(
-                    text = if (value) T(R.string.settings_toggle_on) else T(R.string.settings_toggle_off),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = value,
-                onCheckedChange = onValueChanged,
-            )
-        }
+private fun CardFrame(title: String, content: @Composable ColumnScope.() -> Unit) {
+    AppCard {
+        CardTitle(title)
+        content()
     }
 }

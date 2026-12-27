@@ -1,341 +1,288 @@
 package com.synosoftware.battery.ui.screens
 
-import androidx.compose.foundation.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text as AppText
-import com.synosoftware.battery.BuildConfig
 import com.synosoftware.battery.R
-import com.synosoftware.battery.domain.EvidenceGrade
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
-import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
-import com.patrykandpatrick.vico.compose.cartesian.data.lineSeries
-import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.compose.common.Fill
+import com.synosoftware.battery.domain.BatteryCondition
+import com.synosoftware.battery.domain.BatteryHealth
+import com.synosoftware.battery.domain.CapacityPoint
+import com.synosoftware.battery.domain.CapacityTrend
+import com.synosoftware.battery.domain.HealthDoubt
+import com.synosoftware.battery.domain.HealthVerdict
+import com.synosoftware.battery.domain.MIN_TREND_DAYS
+import com.synosoftware.battery.domain.MIN_TREND_SESSIONS
+import com.synosoftware.battery.domain.MIN_USEFUL_CAPACITY_SESSION_COUNT
+import com.synosoftware.battery.domain.NEWEST_CAPACITY_SESSION_COUNT
 import com.synosoftware.battery.i18n.T
+import com.synosoftware.battery.i18n.TimeTexts
 import com.synosoftware.battery.i18n.asString
-import com.synosoftware.battery.i18n.confidenceText
-import com.synosoftware.battery.i18n.healthApproxPercentText
-import com.synosoftware.battery.i18n.healthCapacityRangeText
-import com.synosoftware.battery.i18n.healthPercentRangeText
-import com.synosoftware.battery.i18n.healthTrendText
-import com.synosoftware.battery.ui.components.EvidenceBadge
-import com.synosoftware.battery.ui.components.IconBadge
-import com.synosoftware.battery.ui.components.PlainBadge
-import com.synosoftware.battery.ui.model.BatteryHealthEstimateUi
+import com.synosoftware.battery.i18n.capacityRangeText
+import com.synosoftware.battery.i18n.conditionText
+import com.synosoftware.battery.i18n.healthAnswerText
+import com.synosoftware.battery.i18n.percentRangeText
+import com.synosoftware.battery.i18n.rememberTimeTexts
+import com.synosoftware.battery.ui.components.ActionLine
+import com.synosoftware.battery.ui.components.AnswerTitle
+import com.synosoftware.battery.ui.components.AppButton
+import com.synosoftware.battery.ui.components.AppCard
+import com.synosoftware.battery.ui.components.BATTERY_HEIGHT
+import com.synosoftware.battery.ui.components.BatteryHero
+import com.synosoftware.battery.ui.components.CardTitle
+import com.synosoftware.battery.ui.components.FactRow
+import com.synosoftware.battery.ui.components.HeroTag
+import com.synosoftware.battery.ui.components.LightBattery
+import com.synosoftware.battery.ui.components.QuietLine
+import com.synosoftware.battery.ui.components.StatusLine
+import com.synosoftware.battery.ui.components.StatusTone
+import com.synosoftware.battery.ui.components.TrendGraph
+import com.synosoftware.battery.ui.components.levelOffset
 import com.synosoftware.battery.ui.model.BatteryUiState
-import com.synosoftware.battery.ui.model.MIN_USEFUL_SESSION_COUNT
-import com.synosoftware.battery.ui.model.HealthTrendPointUi
+import com.synosoftware.battery.ui.model.SettingsCard
+import com.synosoftware.battery.ui.theme.NORMAL_C
+import com.synosoftware.battery.ui.theme.heat
+import com.synosoftware.battery.ui.theme.heatGlow
 import kotlin.math.roundToInt
 
 @Composable
 fun HealthScreen(
     state: BatteryUiState,
-    onSeedDemoData: () -> Unit,
+    onOpenSettings: (SettingsCard) -> Unit,
     contentPadding: PaddingValues,
 ) {
-    val points = state.healthEvolution.points
-    val estimate = state.healthEstimate
-    val hasUsefulData = estimate.hasEstimate && points.isNotEmpty()
-    LazyColumn(
-        modifier = Modifier
+    val health = state.health
+    Column(
+        Modifier
             .fillMaxSize()
             .padding(contentPadding)
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .verticalScroll(rememberScrollState()),
     ) {
-        item {
-            HealthStatusHeroCard(
-                estimate = estimate,
-                designCapacityMah = state.designCapacityMah,
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Answer(health)
+            BatteryLeft(health, state.preferences.designCapacityMah, onOpenSettings)
+            Evidence(health, onOpenSettings)
+        }
+        if (health.capacityMah != null) {
+            TrendCard(
+                trend = health.trend,
+                points = state.healthTrend,
+                // Without a percent on the screen, the graph shows the capacity itself.
+                designCapacityMah = state.preferences.designCapacityMah.takeIf { health.percent != null },
+                times = rememberTimeTexts(state.today),
             )
         }
-
-        if (BuildConfig.DEBUG) {
-            item {
-                DebugSeedDataCard(onSeedDemoData = onSeedDemoData)
-            }
-        }
-
-        if (hasUsefulData) {
-            item {
-                HealthTrendChartCard(
-                    points = points,
-                    estimate = estimate,
-                )
-            }
-        }
-
-        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
 @Composable
-private fun HealthStatusHeroCard(
-    estimate: BatteryHealthEstimateUi,
-    designCapacityMah: Int?,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-        tonalElevation = 0.dp,
+private fun Answer(health: BatteryHealth) {
+    val action = when (health.verdict) {
+        HealthVerdict.WORN -> T(R.string.health_action_worn)
+        HealthVerdict.VERY_WORN -> T(R.string.health_action_very_worn)
+        HealthVerdict.HOLDS_CHARGE, HealthVerdict.NEARLY_WORN, null -> null
+    }
+    AnswerTitle(
+        text = healthAnswerText(health).asString(),
+        warns = action != null || health.doubt != null,
+        style = MaterialTheme.typography.headlineMedium,
+    )
+    if (action != null) ActionLine(action)
+    when {
+        health.capacityMah != null -> QuietLine(T(R.string.health_source))
+        !health.isWaiting -> QuietLine(T(R.string.health_other_features))
+    }
+}
+
+/** The outline is the battery when it was new, and the light is what is left of it. */
+@Composable
+private fun BatteryLeft(health: BatteryHealth, designCapacityMah: Int?, onOpenSettings: (SettingsCard) -> Unit) {
+    val percent = health.percent
+    val capacityMah = health.capacityMah
+    val figure = when {
+        percent != null -> T(R.string.value_percent, percent)
+        capacityMah != null -> T(R.string.value_count, capacityMah)
+        else -> ""
+    }
+    val caption = when {
+        percent != null -> T(R.string.health_about)
+        capacityMah != null -> T(R.string.unit_mah)
+        else -> null
+    }
+    BatteryHero(
+        battery = {
+            LightBattery(
+                // A new battery can hold a little more than its data sheet says.
+                percent = percent?.coerceAtMost(100),
+                color = MaterialTheme.colorScheme.heatGlow(NORMAL_C),
+                figure = figure,
+                description = if (caption != null) "$caption $figure" else healthAnswerText(health).asString(),
+                caption = caption,
+            )
+        },
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconBadge(
-                    resId = R.drawable.lucide_heart,
-                    contentDescription = null,
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    AppText(
-                        text = if (estimate.hasEstimate) {
-                            T(R.string.health_current_title)
-                        } else {
-                            T(R.string.health_insufficient_title)
-                        },
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (estimate.hasEstimate) {
-                        AppText(
-                            text = if (estimate.hasHealthPercent) {
-                                T(R.string.health_estimated_health)
-                            } else {
-                                T(R.string.health_estimated_capacity)
-                            },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        AppText(
-                            text = T(R.string.health_insufficient_body, MIN_USEFUL_SESSION_COUNT),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            if (estimate.hasEstimate) {
-                val capacityMah = requireNotNull(estimate.estimatedCapacityMah)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (estimate.hasHealthPercent) {
-                        val healthPercent = requireNotNull(estimate.healthPercent)
-                        AppText(
-                            text = healthApproxPercentText(healthPercent).asString(),
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        estimate.healthRangePercent?.let { range ->
-                            AppText(
-                                text = healthPercentRangeText(range).asString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        AppText(
-                            text = T(
-                                R.string.health_capacity_reference,
-                                designCapacityMah?.takeIf { it > 0 }?.let { T(R.string.value_mah, it) } ?: T(R.string.value_na),
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        AppText(
-                            text = T(R.string.value_mah, capacityMah),
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-
-                        estimate.likelyRangeMah?.let { range ->
-                            AppText(
-                                text = healthCapacityRangeText(range).asString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlainBadge(text = confidenceText(estimate.confidence).asString())
-                        PlainBadge(text = healthTrendText(estimate.trend).asString())
-                        EvidenceBadge(grade = EvidenceGrade.ESTIMATED)
-                    }
-
-                    AppText(
-                        text = T(R.string.health_based_on_sessions, estimate.usefulSessionCount),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LinearProgressIndicator(
-                    progress = { estimate.usefulSessionCount.coerceAtMost(MIN_USEFUL_SESSION_COUNT).toFloat() / MIN_USEFUL_SESSION_COUNT.toFloat() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                AppText(
-                    text = T(R.string.health_sessions_collected, estimate.usefulSessionCount, MIN_USEFUL_SESSION_COUNT),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                AppText(
-                    text = T(R.string.health_collecting_data),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        if (capacityMah != null) {
+            CapacityTags(health, capacityMah, designCapacityMah) { onOpenSettings(SettingsCard.DESIGN_CAPACITY) }
+        }
+        if (health.cycleCount != null) {
+            Column(Modifier.align(Alignment.BottomStart)) {
+                AppText(T(R.string.value_count, health.cycleCount), style = MaterialTheme.typography.headlineSmall)
+                QuietLine(T(R.string.fact_cycles))
             }
         }
     }
 }
 
 @Composable
-private fun HealthTrendChartCard(
-    points: List<HealthTrendPointUi>,
-    estimate: BatteryHealthEstimateUi,
-) {
-    val capacityColor = MaterialTheme.colorScheme.primary
-    val context = LocalContext.current
-    val modelProducer = remember { CartesianChartModelProducer() }
-    val labels = remember(points) { points.map { it.label } }
-    val capacitySeries = remember(points) { points.map { it.estimatedCapacityMah } }
-    val lineLayer = remember(capacityColor) {
-        LineCartesianLayer(
-            lineProvider = LineCartesianLayer.LineProvider.series(
-                LineCartesianLayer.Line(
-                    fill = LineCartesianLayer.LineFill.single(Fill(capacityColor)),
-                    stroke = LineCartesianLayer.LineStroke.Continuous(thickness = 3.dp, cap = StrokeCap.Round),
-                    areaFill = LineCartesianLayer.AreaFill.single(Fill(capacityColor.copy(alpha = 0.12f))),
-                ),
-            ),
+private fun CapacityTags(health: BatteryHealth, capacityMah: Int, designCapacityMah: Int?, onSetCapacity: () -> Unit) {
+    val setButton: @Composable (label: String) -> Unit = { label ->
+        AppButton(
+            label = label,
+            iconRes = R.drawable.lucide_pencil,
+            description = T(R.string.action_edit_design_capacity),
+            onClick = onSetCapacity,
         )
     }
-    val chart = rememberCartesianChart(
-        lineLayer,
-        startAxis = VerticalAxis.rememberStart(
-            valueFormatter = CartesianValueFormatter { _, y, _ ->
-                context.T(R.string.value_mah, y.roundToInt())
-            },
-        ),
-        bottomAxis = HorizontalAxis.rememberBottom(
-            valueFormatter = CartesianValueFormatter { _, x, _ ->
-                labels.getOrNull(x.roundToInt()).orEmpty()
-            },
-        ),
-    )
-
-    LaunchedEffect(capacitySeries) {
-        modelProducer.runTransaction {
-            lineSeries {
-                series(y = capacitySeries)
-            }
-        }
+    if (designCapacityMah == null) {
+        HeroTag(
+            name = T(R.string.settings_design_title),
+            value = T(R.string.health_design_needed),
+            top = 92.dp,
+            control = { setButton(T(R.string.action_set)) },
+        )
+        return
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-        tonalElevation = 0.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+    val fontScale = LocalDensity.current.fontScale
+    val isDoubtful = health.doubt == HealthDoubt.DESIGN_CAPACITY
+    HeroTag(
+        name = T(R.string.health_when_new),
+        value = T(R.string.value_mah, designCapacityMah),
+        top = 0.dp,
+        control = if (isDoubtful) ({ setButton(T(R.string.action_edit)) }) else null,
+    )
+    val highest = 48.dp * fontScale + if (isDoubtful) 52.dp else 0.dp
+    val lowest = (BATTERY_HEIGHT - 116.dp * fontScale).coerceAtLeast(highest)
+    HeroTag(
+        name = T(R.string.time_now),
+        value = T(R.string.value_mah, capacityMah),
+        top = (levelOffset(health.percent ?: 100) - 4.dp).coerceIn(highest, lowest),
+    )
+}
+
+/** What the figure rests on, and what the person should know about it. */
+@Composable
+private fun Evidence(health: BatteryHealth, onOpenSettings: (SettingsCard) -> Unit) {
+    val percentRange = health.percentRange
+    val capacityRange = health.capacityRangeMah
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (health.missedChargeCount > 0) {
+            StatusLine(
+                text = pluralStringResource(R.plurals.health_charges_missed, health.missedChargeCount, health.missedChargeCount),
+                tone = StatusTone.CAUTION,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AppText(
-                        text = T(R.string.health_trend_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    AppText(
-                        text = T(R.string.health_trend_subtitle),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    PlainBadge(text = confidenceText(estimate.confidence).asString())
-                    AppText(
-                        text = T(R.string.health_trend_confidence, estimate.usefulSessionCount),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                AppButton(
+                    label = T(R.string.settings_title),
+                    iconRes = R.drawable.lucide_settings,
+                    description = T(R.string.action_open_recording_settings),
+                    onClick = { onOpenSettings(SettingsCard.BACKGROUND_RECORDING) },
+                )
             }
-
-            CartesianChartHost(
-                chart = chart,
-                modelProducer = modelProducer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(260.dp),
+        }
+        if (capacityRange != null) {
+            FactRow(
+                label = T(R.string.health_from_charges, health.usefulSessionCount.coerceAtMost(NEWEST_CAPACITY_SESSION_COUNT)),
+                value = (percentRange?.let(::percentRangeText) ?: capacityRangeText(capacityRange)).asString(),
             )
-
-            AppText(
-                text = T(R.string.health_trend_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        } else if (health.capacityMah != null) {
+            FactRow(T(R.string.fact_based_on), T(R.string.health_reading_now))
+            FactRow(T(R.string.fact_range), T(R.string.health_range_pending, MIN_USEFUL_CAPACITY_SESSION_COUNT))
+        }
+        if (health.condition != null && health.condition != BatteryCondition.GOOD) {
+            FactRow(T(R.string.fact_condition), conditionText(health.condition).asString())
+        }
+        if (health.androidHealthPercent != null) {
+            FactRow(T(R.string.fact_android_health), T(R.string.value_percent, health.androidHealthPercent))
         }
     }
 }
 
 @Composable
-private fun DebugSeedDataCard(
-    onSeedDemoData: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        tonalElevation = 0.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                AppText(
-                    text = T(R.string.health_debug_seed_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                AppText(
-                    text = T(R.string.health_debug_seed_body),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Button(onClick = onSeedDemoData) {
-                AppText(T(R.string.health_debug_seed_action))
+private fun TrendCard(trend: CapacityTrend, points: List<CapacityPoint>, designCapacityMah: Int?, times: TimeTexts) {
+    fun months(days: Int) = (days / 30f).roundToInt()
+    val answer: String
+    val basis: String
+    when (trend) {
+        CapacityTrend.MoreSessionsNeeded -> {
+            answer = T(R.string.health_trend_collecting)
+            basis = T(R.string.health_trend_needs, MIN_TREND_SESSIONS, MIN_TREND_DAYS)
+        }
+        CapacityTrend.TooFewAlike -> {
+            answer = T(R.string.health_trend_too_few_alike)
+            basis = T(R.string.health_trend_alike_hint)
+        }
+        CapacityTrend.Noisy -> {
+            answer = T(R.string.health_trend_noisy)
+            basis = T(R.string.health_from_charges, points.size)
+        }
+        is CapacityTrend.Stable -> {
+            answer = T(R.string.health_trend_stable, months(trend.days))
+            basis = T(R.string.health_from_charges, trend.sessionCount)
+        }
+        is CapacityTrend.Lower -> {
+            val months = months(trend.days)
+            answer = pluralStringResource(R.plurals.health_trend_lower, months, trend.percent, months)
+            val range = trend.percentRange
+            basis = if (range.first == range.last) {
+                T(R.string.health_from_charges, trend.sessionCount)
+            } else {
+                T(R.string.health_trend_range, range.first, range.last, trend.sessionCount)
             }
         }
+    }
+    val showsLine = trend is CapacityTrend.Stable || trend is CapacityTrend.Lower
+
+    AppCard(Modifier.padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 20.dp), spacing = 0.dp) {
+        QuietLine(T(R.string.health_trend_title))
+        CardTitle(answer)
+        QuietLine(basis)
+        if (points.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            TrendGraph(points, designCapacityMah, showsLine, times, description = answer)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                KeyEntry(
+                    text = T(if (designCapacityMah != null) R.string.graph_one_charge else R.string.graph_one_charge_mah),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    isLine = false,
+                )
+                if (showsLine) KeyEntry(T(R.string.fact_trend), MaterialTheme.colorScheme.heat(NORMAL_C), isLine = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyEntry(text: String, color: Color, isLine: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(if (isLine) Modifier.size(18.dp, 4.dp) else Modifier.size(8.dp)) {
+            drawRoundRect(color, cornerRadius = CornerRadius(size.height / 2))
+        }
+        AppText(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

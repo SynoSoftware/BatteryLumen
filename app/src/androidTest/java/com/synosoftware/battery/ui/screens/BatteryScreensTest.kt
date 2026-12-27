@@ -1,30 +1,38 @@
 package com.synosoftware.battery.ui.screens
 
 import android.content.Context
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.platform.app.InstrumentationRegistry
 import com.synosoftware.battery.R
+import com.synosoftware.battery.data.battery.AppAccess
+import com.synosoftware.battery.data.preferences.TemperatureUnit
+import com.synosoftware.battery.data.preferences.UserPreferences
 import com.synosoftware.battery.domain.BatteryDecision
+import com.synosoftware.battery.domain.BatteryHealth
 import com.synosoftware.battery.domain.BatterySnapshot
+import com.synosoftware.battery.domain.CapacityPoint
+import com.synosoftware.battery.domain.CapacityTrend
+import com.synosoftware.battery.domain.ChargeSessionMetrics
 import com.synosoftware.battery.domain.ChargingSource
 import com.synosoftware.battery.domain.ChargingState
-import com.synosoftware.battery.domain.ConfidenceLevel
-import com.synosoftware.battery.domain.EvidenceGrade
+import com.synosoftware.battery.domain.DecisionAction
+import com.synosoftware.battery.domain.DecisionReason
+import com.synosoftware.battery.domain.HealthVerdict
+import com.synosoftware.battery.domain.SessionAssessment
+import com.synosoftware.battery.domain.SessionFlaw
+import com.synosoftware.battery.domain.SessionStatus
+import com.synosoftware.battery.domain.SignalState
 import com.synosoftware.battery.domain.StressLevel
 import com.synosoftware.battery.i18n.T
-import com.synosoftware.battery.i18n.TR
-import com.synosoftware.battery.ui.model.BatteryHealthEstimateUi
+import com.synosoftware.battery.i18n.healthUseText
+import com.synosoftware.battery.i18n.resolveText
 import com.synosoftware.battery.ui.model.BatteryUiState
-import com.synosoftware.battery.ui.model.DailyChargingSummaryUi
-import com.synosoftware.battery.ui.model.HealthEvolutionUi
-import com.synosoftware.battery.ui.model.HealthTrendPointUi
-import com.synosoftware.battery.ui.model.HealthTrendState
+import com.synosoftware.battery.ui.model.SessionRow
+import com.synosoftware.battery.ui.model.SettingsCard
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -34,166 +42,198 @@ class BatteryScreensTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun nowScreenShowsStressEvidenceAndTargetOptions() {
-        var selectedTarget = 85
+    fun nowScreenShowsTheAdviceAndMovesTheAlarm() {
+        val moves = mutableListOf<Int>()
+        composeRule.setContent { Now(sampleNowState(), onAlarmMoved = { moves += it }) }
 
-        composeRule.setContent {
-            NowScreen(
-                state = sampleNowState(),
-                onTargetSelected = { selectedTarget = it },
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(),
-            )
-        }
-
-        composeRule.onNodeWithText(text(R.string.now_stress_label)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.stress_high)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_summary_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_approx_percent, 80)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_capacity_reference, text(R.string.value_mah, 5000))).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.daily_summary_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.now_details_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.now_details_show)).performClick()
-        composeRule.onNodeWithText(text(R.string.decision_thermal_label)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.value_percent, 90)).performClick()
+        composeRule.onNodeWithText(text(R.string.decision_action_cool_or_unplug)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.action_alarm_higher, 5)).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.action_alarm_lower, 5)).performClick()
+        assertEquals(listOf(5, -5), moves)
 
-        assertEquals(90, selectedTarget)
+        composeRule.onNodeWithText(text(R.string.health_title)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun healthScreenShowsEmptyStateWhenNoEstimateIsAvailable() {
+    fun eachFlawOfAChargeHasItsOwnReason() {
+        val session = sampleCharge()
+        val reasons = SessionFlaw.entries.map { flaw ->
+            context.resolveText(healthUseText(session, SessionAssessment.Weak(flaw), TemperatureUnit.CELSIUS))
+        }
+        assertEquals(SessionFlaw.entries.size, reasons.distinct().size)
+
+        composeRule.setContent {
+            ChargeScreen(
+                charge = SessionRow(session, SessionAssessment.Weak(SessionFlaw.WIRELESS)),
+                readings = emptyList(),
+                today = LocalDate.of(2026, 1, 1),
+                unit = TemperatureUnit.CELSIUS,
+                contentPadding = PaddingValues(),
+            )
+        }
+        composeRule.onNodeWithText(reasons[SessionFlaw.WIRELESS.ordinal]).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun healthScreenSaysWhenThePhoneReportsNoCapacity() {
         composeRule.setContent {
             HealthScreen(
-                state = BatteryUiState(),
-                onSeedDemoData = {},
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(),
+                state = BatteryUiState(health = BatteryHealth(counterState = SignalState.MISSING, cycleCount = 412)),
+                onOpenSettings = {},
+                contentPadding = PaddingValues(),
             )
         }
 
-        composeRule.onNodeWithText(text(R.string.health_insufficient_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_insufficient_body, 5)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_sessions_collected, 0, 5)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.health_counter_missing)).assertIsDisplayed()
+        composeRule.onNodeWithText("412").assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.health_trend_title)).assertCountEquals(0)
     }
 
     @Test
-    fun healthScreenShowsEstimateSummaryAndTrend() {
+    fun healthScreenShowsTheAnswerAndSendsToTheSettingItNames() {
+        val opened = mutableListOf<SettingsCard>()
         composeRule.setContent {
             HealthScreen(
                 state = BatteryUiState(
-                    designCapacityMah = 4000,
-                    healthEstimate = BatteryHealthEstimateUi(
-                        estimatedCapacityMah = 3358,
-                        likelyRangeMah = 3220..3490,
-                        healthPercent = 84,
-                        healthRangePercent = 81..87,
-                        confidence = ConfidenceLevel.MEDIUM,
-                        usefulSessionCount = 7,
-                        trend = HealthTrendState.STABLE,
+                    preferences = UserPreferences(designCapacityMah = 4000),
+                    health = BatteryHealth(
+                        capacityMah = 3358,
+                        capacityRangeMah = 3240..3480,
+                        percent = 84,
+                        percentRange = 81..87,
+                        trend = CapacityTrend.Stable(days = 90, sessionCount = 12),
+                        usefulSessionCount = 5,
+                        missedChargeCount = 2,
+                        verdict = HealthVerdict.HOLDS_CHARGE,
                     ),
-                    dailySummary = DailyChargingSummaryUi(
-                        headline = TR(R.string.daily_summary_good),
-                        detail = TR(R.string.daily_summary_no_issue),
-                        confidence = ConfidenceLevel.HIGH,
-                        sessionCount = 2,
-                    ),
-                    healthEvolution = HealthEvolutionUi(
-                        points = listOf(
-                            HealthTrendPointUi(label = "Jun 11", estimatedCapacityMah = 3390f),
-                            HealthTrendPointUi(label = "Jun 14", estimatedCapacityMah = 3360f),
-                            HealthTrendPointUi(label = "Jun 17", estimatedCapacityMah = 3358f),
-                        ),
-                    ),
+                    healthTrend = listOf(3390.0, 3360.0, 3358.0).mapIndexed { index, capacityMah ->
+                        CapacityPoint(
+                            timestampMs = index * 3 * DAY_MS,
+                            estimatedFullCapacityMah = capacityMah,
+                            averageTemperatureC = 30f,
+                            middleLevelPercent = 55,
+                        )
+                    },
                 ),
-                onSeedDemoData = {},
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(),
+                onOpenSettings = { opened += it },
+                contentPadding = PaddingValues(),
             )
         }
 
-        composeRule.onNodeWithText(text(R.string.health_current_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_estimated_health)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_approx_percent, 84)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_capacity_reference, text(R.string.value_mah, 4000))).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_based_on_sessions, 7)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.health_trend_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.value_mah, 3358)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.health_verdict_holds_charge)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.health_from_charges, 5)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.action_open_recording_settings)).performScrollTo().performClick()
+        assertEquals(listOf(SettingsCard.BACKGROUND_RECORDING), opened)
+
+        composeRule.onNodeWithText(text(R.string.health_trend_title)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun howItWorksScreenShowsEvidenceLabelsAndCapabilityMatrix() {
+    fun infoScreenShowsWhatFollowsFromAMissingSignal() {
         composeRule.setContent {
             HowItWorksScreen(
-                state = BatteryUiState(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(),
+                state = sampleNowState().let { state ->
+                    state.copy(currentSnapshot = state.currentSnapshot?.copy(chargeCounterUah = null))
+                },
+                contentPadding = PaddingValues(),
             )
         }
 
-        composeRule.onNodeWithText(text(R.string.evidence_measured)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.evidence_estimated)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.info_capability_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.info_signals_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.signal_loss_charge_counter)).assertIsDisplayed()
+        show(R.string.evidence_measured)
+        show(R.string.evidence_experimental)
     }
 
     @Test
-    fun notificationPermissionCardRefreshesOnResume() {
-        val lifecycleOwner = TestLifecycleOwner()
-        var permissionGranted = false
-
+    fun whatIsNotAllowedGoesOnceItIsSettled() {
+        var state by mutableStateOf(
+            sampleNowState().copy(
+                preferences = UserPreferences(recordingNoteRead = false),
+                access = AppAccess(showsAlarm = false),
+            ),
+        )
         composeRule.setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
-                NotificationPermissionCard(permissionChecker = { permissionGranted })
-            }
+            Now(
+                state = state,
+                onRecordingNoteClosed = {
+                    state = state.copy(preferences = state.preferences.copy(recordingNoteRead = true))
+                },
+            )
         }
 
-        composeRule.onNodeWithText(text(R.string.notification_channel_charge_target_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.alarm_notifications_off)).assertExists()
+        composeRule.onNodeWithContentDescription(text(R.string.action_close_note)).performClick()
+        composeRule.onAllNodesWithText(text(R.string.now_recording_note)).assertCountEquals(0)
 
-        composeRule.runOnIdle {
-            permissionGranted = true
-            lifecycleOwner.resume()
-        }
+        composeRule.runOnIdle { state = state.copy(access = AppAccess(showsAlarm = true)) }
+        composeRule.onAllNodesWithText(text(R.string.alarm_notifications_off)).assertCountEquals(0)
+    }
 
-        composeRule.waitForIdle()
-        composeRule.onAllNodesWithText(text(R.string.notification_channel_charge_target_title)).assertCountEquals(0)
+    @Composable
+    private fun Now(state: BatteryUiState, onAlarmMoved: (Int) -> Unit = {}, onRecordingNoteClosed: () -> Unit = {}) {
+        NowScreen(
+            state = state,
+            onAlarmMoved = onAlarmMoved,
+            onAccessChanged = {},
+            onRecordingNoteClosed = onRecordingNoteClosed,
+            onOpenCharge = {},
+            onOpenHealth = {},
+            onOpenSettings = {},
+            contentPadding = PaddingValues(),
+        )
+    }
+
+    private fun sampleCharge() = ChargeSessionMetrics(
+        id = 1L,
+        startedAtMs = 0L,
+        lastSeenAtMs = 60 * 60_000L,
+        startLevelPercent = 22,
+        currentLevelPercent = 80,
+        startChargeCounterUah = null,
+        currentChargeCounterUah = null,
+        maxTemperatureC = 36f,
+        averageTemperatureC = 33f,
+        sampleCount = 6,
+        chargingSource = ChargingSource.WIRELESS,
+        status = SessionStatus.COMPLETED,
+    )
+
+    /** Scrolls the list to the text and checks that it is on the screen. */
+    private fun show(resId: Int): SemanticsNodeInteraction {
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text(resId)))
+        return composeRule.onNodeWithText(text(resId)).assertIsDisplayed()
     }
 
     private fun sampleNowState(): BatteryUiState {
         return BatteryUiState(
-            targetChargePercent = 85,
-            designCapacityMah = 5000,
-            healthEstimate = BatteryHealthEstimateUi(
-                estimatedCapacityMah = 4000,
-                likelyRangeMah = 3900..4100,
-                healthPercent = 80,
-                healthRangePercent = 78..82,
-                confidence = ConfidenceLevel.MEDIUM,
+            preferences = UserPreferences(targetChargePercent = 85, designCapacityMah = 5000),
+            health = BatteryHealth(
+                capacityMah = 4000,
+                capacityRangeMah = 3900..4100,
+                percent = 80,
+                percentRange = 78..82,
+                trend = CapacityTrend.Stable(days = 90, sessionCount = 12),
                 usefulSessionCount = 7,
-                trend = HealthTrendState.STABLE,
             ),
             currentSnapshot = BatterySnapshot(
                 timestampMs = 1_000L,
                 levelPercent = 86,
-                scale = 100,
                 temperatureC = 42f,
                 voltageMv = 4100,
                 currentUa = 980_000,
-                averageCurrentUa = 950_000,
                 chargeCounterUah = 2_800_000,
                 chargingSource = ChargingSource.AC,
                 chargingState = ChargingState.CHARGING,
-                healthLabel = "good",
-                technology = "Li-ion",
             ),
             decision = BatteryDecision(
                 stress = StressLevel.HIGH_STRESS,
-                thermalStress = StressLevel.HIGH_STRESS,
-                chargeLevelStress = StressLevel.HIGH_STRESS,
-                reason = TR(R.string.decision_reason_hot_charging, "42.0"),
-                action = TR(R.string.decision_action_cool),
-                confidence = ConfidenceLevel.HIGH,
-                confidenceReason = TR(R.string.confidence_reason_high),
-                evidenceGrade = EvidenceGrade.INFERRED,
-                targetPercent = 85,
-                bestStopPercent = 85,
+                reason = DecisionReason.HOT_CHARGING,
+                action = DecisionAction.COOL_OR_UNPLUG,
                 timeToTargetMinutes = 12,
-                timeToTargetConfidence = ConfidenceLevel.HIGH,
                 timeToFullMinutes = 42,
-                timeToFullConfidence = ConfidenceLevel.HIGH,
             ),
         )
     }
@@ -205,16 +245,7 @@ class BatteryScreensTest {
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private class TestLifecycleOwner : LifecycleOwner {
-        private val registry = LifecycleRegistry(this).apply {
-            currentState = Lifecycle.State.CREATED
-        }
-
-        override val lifecycle: Lifecycle
-            get() = registry
-
-        fun resume() {
-            registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        }
+    private companion object {
+        const val DAY_MS = 86_400_000L
     }
 }
