@@ -32,6 +32,21 @@ extensions.configure<ApplicationExtension> {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        // GitHub signs each test build with the same key, so a newer build
+        // installs over the older one and keeps its data. Elsewhere the debug
+        // build keeps the machine's own debug key.
+        val keystore = providers.environmentVariable("TEST_KEYSTORE_FILE").orNull
+        if (keystore != null) {
+            getByName("debug") {
+                storeFile = file(keystore)
+                storePassword = providers.environmentVariable("TEST_KEYSTORE_PASSWORD").get()
+                keyAlias = "test"
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

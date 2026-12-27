@@ -6,5 +6,5 @@ Keep changes small and aligned with the SRS and the code.
 - App icons use Lucide-derived vector drawables only.
 - Measured, estimated, inferred, and experimental values must stay separate.
 - Update docs when model rules, thresholds, confidence labels, or stored fields change.
-- Run `.\gradlew.bat assembleDebug --warning-mode all`.
-- Add tests for model, storage, or migration changes.
+- GitHub compiles and tests: `pwsh ./check.ps1`. Its header says what it sends.
+- `AGENTS.md` says when a change needs a test.
