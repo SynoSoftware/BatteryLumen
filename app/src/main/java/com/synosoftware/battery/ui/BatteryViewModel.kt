@@ -101,6 +101,16 @@ class BatteryViewModel(
         latestSnapshot,
         access,
     ) { preferences, history, (active, latestReadings), snapshot, access ->
+        val health = batteryHealth(
+            snapshot = snapshot,
+            estimate = history.capacity,
+            trend = history.trend,
+            designCapacityMah = preferences.designCapacityMah,
+            missedChargeCount = missedChargeCount(history.days, active),
+        )
+        // The reading now comes last: it is not checked against the design capacity, and a gauge
+        // that reports half the capacity would double the charge rate.
+        val capacityMah = history.capacity?.capacityMah ?: preferences.designCapacityMah ?: health.capacityMah
         BatteryUiState(
             preferences = preferences,
             currentSnapshot = snapshot,
@@ -109,7 +119,7 @@ class BatteryViewModel(
                     snapshot = it,
                     session = active,
                     targetPercent = preferences.targetChargePercent,
-                    capacityMah = (history.capacity?.capacityMah ?: preferences.designCapacityMah)?.toDouble(),
+                    capacityMah = capacityMah?.toDouble(),
                     rates = history.rates,
                 )
             },
@@ -117,14 +127,7 @@ class BatteryViewModel(
             finishedDays = history.days,
             latestReadings = latestReadings,
             today = LocalDate.now(),
-            health = batteryHealth(
-                snapshot = snapshot,
-                estimate = history.capacity,
-                trend = history.trend,
-                usefulSessionCount = history.points.size,
-                designCapacityMah = preferences.designCapacityMah,
-                missedChargeCount = missedChargeCount(history.days, active),
-            ),
+            health = health,
             healthTrend = history.points,
             access = access,
         )

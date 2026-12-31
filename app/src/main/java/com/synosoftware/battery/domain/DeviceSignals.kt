@@ -26,7 +26,7 @@ fun BatterySnapshot.stateOf(signal: Signal): SignalState = when (signal) {
     Signal.VOLTAGE -> stateOf(voltageMv) { it in 2_500..10_000 }
     Signal.CURRENT -> stateOf(currentUa) { isPlausibleCurrent(it) }
     Signal.CHARGE_COUNTER -> stateOf(chargeCounterUah) { counter ->
-        levelPercent < MIN_COUNTER_LEVEL_PERCENT || counterCapacityMah(counter) in PLAUSIBLE_CAPACITY_MAH
+        if (levelPercent < MIN_COUNTER_LEVEL_PERCENT) counter > 0 else counterCapacityMah(counter) in PLAUSIBLE_CAPACITY_MAH
     }
     Signal.CYCLE_COUNT -> stateOf(cycleCount) { true }
     Signal.CONDITION -> stateOf(condition) { true }

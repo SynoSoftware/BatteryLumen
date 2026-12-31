@@ -11,10 +11,12 @@ data class CapacityPoint(
     val middleLevelPercent: Int,
 )
 
-/** The gauge capacity that several useful sessions agree on, and the range of their middle half. */
+/** The gauge capacity of the newest useful sessions. */
 data class CapacityEstimate(
     val capacityMah: Int,
-    val rangeMah: IntRange,
+    /** The range of their middle half. Null below [MIN_CAPACITY_RANGE_SESSIONS] sessions. */
+    val rangeMah: IntRange?,
+    val sessionCount: Int,
 )
 
 /** One point per useful session, oldest first. */
@@ -35,20 +37,22 @@ fun buildCapacityPoints(sessions: List<ChargeSessionMetrics>, designCapacityMah:
 
 /**
  * The capacity comes from the newest sessions only. Over the whole history a battery that wears
- * down would keep its old figure for months. [points] must be oldest first. Null while there are
- * fewer than [MIN_USEFUL_CAPACITY_SESSION_COUNT].
+ * down would keep its old figure for months. [points] must be oldest first. Null without any.
  */
 fun estimateCapacity(points: List<CapacityPoint>): CapacityEstimate? {
-    if (points.size < MIN_USEFUL_CAPACITY_SESSION_COUNT) return null
+    if (points.isEmpty()) return null
 
-    val newest = points.takeLast(NEWEST_CAPACITY_SESSION_COUNT).map { it.estimatedFullCapacityMah }
+    val newest = points.takeLast(MAX_CAPACITY_SESSIONS).map { it.estimatedFullCapacityMah }
     return CapacityEstimate(
         capacityMah = newest.quantile(0.5).roundToInt(),
-        rangeMah = newest.quantile(0.25).roundToInt()..newest.quantile(0.75).roundToInt(),
+        rangeMah = if (newest.size >= MIN_CAPACITY_RANGE_SESSIONS) {
+            newest.quantile(0.25).roundToInt()..newest.quantile(0.75).roundToInt()
+        } else {
+            null
+        },
+        sessionCount = newest.size,
     )
 }
 
-const val MIN_USEFUL_CAPACITY_SESSION_COUNT = 3
-
-/** The most useful sessions that one capacity figure rests on. */
-const val NEWEST_CAPACITY_SESSION_COUNT = 5
+const val MIN_CAPACITY_RANGE_SESSIONS = 3
+private const val MAX_CAPACITY_SESSIONS = 5

@@ -24,15 +24,16 @@ enum class HealthDoubt : HealthFinding {
 
 /** What the app knows about the battery's capacity, from the phone's own fuel gauge. */
 data class BatteryHealth(
-    /** From the useful sessions, or from the reading now while there are too few of them. */
+    /** From the useful sessions, or from the reading now while there are none. */
     val capacityMah: Int? = null,
+    /** The useful sessions that [capacityMah] rests on. Null when it is the reading now. */
+    val capacitySessionCount: Int? = null,
     /** Null until enough useful sessions exist. */
     val capacityRangeMah: IntRange? = null,
     /** Null without a design capacity, and when the gauge does not track wear. */
     val percent: Int? = null,
     val percentRange: IntRange? = null,
     val trend: CapacityTrend = CapacityTrend.MoreSessionsNeeded,
-    val usefulSessionCount: Int = 0,
     /** Charges of the last [MISSED_CHARGE_DAYS] days that no reading saw. */
     val missedChargeCount: Int = 0,
     /** Null before the first reading. */
@@ -52,7 +53,6 @@ fun batteryHealth(
     snapshot: BatterySnapshot?,
     estimate: CapacityEstimate?,
     trend: CapacityTrend,
-    usefulSessionCount: Int,
     designCapacityMah: Int?,
     missedChargeCount: Int,
 ): BatteryHealth {
@@ -68,11 +68,11 @@ fun batteryHealth(
 
     return BatteryHealth(
         capacityMah = capacityMah,
+        capacitySessionCount = estimate?.sessionCount,
         capacityRangeMah = estimate?.rangeMah,
         percent = percent.takeIf { showsPercent },
         percentRange = percentRange.takeIf { showsPercent },
         trend = trend,
-        usefulSessionCount = usefulSessionCount,
         missedChargeCount = missedChargeCount,
         counterState = snapshot?.stateOf(Signal.CHARGE_COUNTER),
         cycleCount = snapshot?.cycleCount,

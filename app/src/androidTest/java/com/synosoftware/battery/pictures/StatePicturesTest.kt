@@ -221,6 +221,11 @@ class StatePicturesTest {
                 3_700,
                 daysApart = 15,
             ),
+            "e-two-charges" to healthState(
+                allSignals().copy(levelPercent = 30, chargeCounterUah = 1_002_000),
+                listOf(3_390, 3_370),
+                3_700,
+            ),
         )
     }
 
@@ -247,7 +252,6 @@ class StatePicturesTest {
                 snapshot = snapshot,
                 estimate = estimateCapacity(points),
                 trend = capacityTrend(points),
-                usefulSessionCount = points.size,
                 designCapacityMah = designCapacityMah,
                 missedChargeCount = missed,
             ),

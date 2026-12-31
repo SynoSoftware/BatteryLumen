@@ -23,10 +23,9 @@ import com.synosoftware.battery.domain.CapacityPoint
 import com.synosoftware.battery.domain.CapacityTrend
 import com.synosoftware.battery.domain.HealthDoubt
 import com.synosoftware.battery.domain.HealthVerdict
+import com.synosoftware.battery.domain.MIN_CAPACITY_RANGE_SESSIONS
 import com.synosoftware.battery.domain.MIN_TREND_DAYS
 import com.synosoftware.battery.domain.MIN_TREND_SESSIONS
-import com.synosoftware.battery.domain.MIN_USEFUL_CAPACITY_SESSION_COUNT
-import com.synosoftware.battery.domain.NEWEST_CAPACITY_SESSION_COUNT
 import com.synosoftware.battery.i18n.T
 import com.synosoftware.battery.i18n.TimeTexts
 import com.synosoftware.battery.i18n.asString
@@ -125,8 +124,7 @@ private fun BatteryLeft(health: BatteryHealth, designCapacityMah: Int?, onOpenSe
     BatteryHero(
         battery = {
             LightBattery(
-                // A new battery can hold a little more than its data sheet says.
-                percent = percent?.coerceAtMost(100),
+                percent = percent,
                 color = MaterialTheme.colorScheme.heatGlow(NORMAL_C),
                 figure = figure,
                 description = (healthFigureText(health) ?: healthAnswerText(health)).asString(),
@@ -202,14 +200,18 @@ private fun Evidence(health: BatteryHealth, onOpenSettings: (SettingsCard) -> Un
                 )
             }
         }
-        if (capacityRange != null) {
+        val sessionCount = health.capacitySessionCount
+        if (sessionCount != null && capacityRange != null) {
             FactRow(
-                label = T(R.string.health_from_charges, health.usefulSessionCount.coerceAtMost(NEWEST_CAPACITY_SESSION_COUNT)),
+                label = T(R.string.health_from_charges, sessionCount),
                 value = (percentRange?.let(::percentRangeText) ?: capacityRangeText(capacityRange)).asString(),
             )
         } else if (health.capacityMah != null) {
-            FactRow(T(R.string.fact_based_on), T(R.string.health_reading_now))
-            FactRow(T(R.string.fact_range), T(R.string.health_range_pending, MIN_USEFUL_CAPACITY_SESSION_COUNT))
+            FactRow(
+                label = T(R.string.fact_based_on),
+                value = sessionCount?.let { pluralStringResource(R.plurals.charge_count, it, it) } ?: T(R.string.health_reading_now),
+            )
+            FactRow(T(R.string.fact_range), T(R.string.health_range_pending, MIN_CAPACITY_RANGE_SESSIONS))
         }
         if (health.condition != null && health.condition != BatteryCondition.GOOD) {
             FactRow(T(R.string.fact_condition), conditionText(health.condition).asString())
@@ -234,9 +236,9 @@ private fun TrendCard(trend: CapacityTrend, points: List<CapacityPoint>, designC
             answer = T(R.string.health_trend_too_few_alike)
             basis = T(R.string.health_trend_alike_hint)
         }
-        CapacityTrend.Noisy -> {
+        is CapacityTrend.Noisy -> {
             answer = T(R.string.health_trend_noisy)
-            basis = T(R.string.health_from_charges, points.size)
+            basis = T(R.string.health_from_charges, trend.sessionCount)
         }
         is CapacityTrend.Stable -> {
             answer = T(R.string.health_trend_stable, months(trend.days))

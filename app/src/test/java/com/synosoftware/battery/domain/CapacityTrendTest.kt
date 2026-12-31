@@ -42,7 +42,7 @@ class CapacityTrendTest {
     fun readingsThatScatterAreNoisy() {
         val points = points(4_000, 4_700, 3_600, 4_400, 3_500, 4_600, 3_700, 4_300)
 
-        assertEquals(CapacityTrend.Noisy, capacityTrend(points))
+        assertEquals(CapacityTrend.Noisy(sessionCount = 8), capacityTrend(points))
     }
 
     @Test
@@ -50,6 +50,14 @@ class CapacityTrendTest {
         val estimate = estimateCapacity(points(4_000, 4_000, 4_020, 3_980, 3_990, 3_800, 3_780, 3_800, 3_820, 3_790))
 
         assertEquals(3_800, estimate?.capacityMah)
+    }
+
+    @Test
+    fun twoSessionsGiveACapacityWithoutARange() {
+        assertEquals(
+            CapacityEstimate(capacityMah = 4_000, rangeMah = null, sessionCount = 2),
+            estimateCapacity(points(4_000, 3_800)),
+        )
     }
 
     private fun points(

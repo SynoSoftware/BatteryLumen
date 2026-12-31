@@ -99,11 +99,11 @@ class BatteryScreensTest {
                     preferences = UserPreferences(designCapacityMah = 4000),
                     health = BatteryHealth(
                         capacityMah = 3358,
+                        capacitySessionCount = 5,
                         capacityRangeMah = 3240..3480,
                         percent = 84,
                         percentRange = 81..87,
                         trend = CapacityTrend.Stable(days = 90, sessionCount = 12),
-                        usefulSessionCount = 5,
                         missedChargeCount = 2,
                         finding = HealthVerdict.HOLDS_CHARGE,
                     ),
@@ -212,11 +212,11 @@ class BatteryScreensTest {
             preferences = UserPreferences(targetChargePercent = 85, designCapacityMah = 5000, recordingNoteRead = true),
             health = BatteryHealth(
                 capacityMah = 4000,
+                capacitySessionCount = 5,
                 capacityRangeMah = 3900..4100,
                 percent = 80,
                 percentRange = 78..82,
                 trend = CapacityTrend.Stable(days = 90, sessionCount = 12),
-                usefulSessionCount = 7,
             ),
             currentSnapshot = BatterySnapshot(
                 timestampMs = 1_000L,

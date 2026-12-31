@@ -11,9 +11,9 @@ sealed interface CapacityTrend {
     /** There are enough sessions, and too few of them ran under like conditions. */
     data object TooFewAlike : CapacityTrend
 
-    data object Noisy : CapacityTrend
+    /** [sessionCount] is the number of like sessions, here and below. */
+    data class Noisy(val sessionCount: Int) : CapacityTrend
 
-    /** [sessionCount] is the number of like sessions. */
     data class Stable(val days: Int, val sessionCount: Int) : CapacityTrend
 
     /** The fall between the oldest and the newest like sessions, which lie [days] apart. */
@@ -45,7 +45,7 @@ fun capacityTrend(points: List<CapacityPoint>): CapacityTrend {
     val newest = alike.takeLast(endSize)
     val older = oldest.map { it.estimatedFullCapacityMah }
     val newer = newest.map { it.estimatedFullCapacityMah }
-    if (maxOf(older.spreadRatio(), newer.spreadRatio()) > MAX_SPREAD_RATIO) return CapacityTrend.Noisy
+    if (maxOf(older.spreadRatio(), newer.spreadRatio()) > MAX_SPREAD_RATIO) return CapacityTrend.Noisy(alike.size)
 
     // One figure for the fall and its range: how far each quartile and the median moved.
     val falls = listOf(0.25, 0.5, 0.75).map { part -> 100 * (1 - newer.quantile(part) / older.quantile(part)) }

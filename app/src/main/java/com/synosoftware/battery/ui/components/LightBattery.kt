@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.synosoftware.battery.domain.FULL_PERCENT
 import com.synosoftware.battery.ui.theme.FigureFont
 import com.synosoftware.battery.ui.theme.InkOnLight
 import com.synosoftware.battery.ui.theme.LightDepth
@@ -43,7 +44,10 @@ val BATTERY_WIDTH = 150.dp
 val BATTERY_HEIGHT = 292.dp
 
 /** How far below the top of the drawing a level stands, so a text beside the battery can stand at it. */
-fun levelOffset(percent: Int): Dp = BODY_TOP + BODY_HEIGHT * (1 - percent / 100f)
+fun levelOffset(percent: Int): Dp = BODY_TOP + BODY_HEIGHT * (1 - drawnPercent(percent) / 100f)
+
+/** A new battery can hold a little more than its data sheet says, and its light ends at the outline. */
+private fun drawnPercent(percent: Int): Int = percent.coerceAtMost(FULL_PERCENT)
 
 /** The dashed line of the alarm. It bends to [textCenter], the middle of the text at its right. */
 class AlarmLine(
@@ -225,7 +229,7 @@ fun SmallBattery(
         drawRoundRect(scheme.rim, Offset(size.width * 0.32f, 0f), Size(size.width * 0.36f, 4 * unit), CornerRadius(2 * unit))
         drawRoundRect(scheme.surfaceContainerHigh, Offset(unit, 3 * unit), Size(size.width - 2 * unit, size.height - 4 * unit), radius)
         if (percent != null) {
-            val filled = (size.height - 7 * unit) * percent / 100
+            val filled = (size.height - 7 * unit) * drawnPercent(percent) / 100
             drawRoundRect(
                 color,
                 Offset(3 * unit, size.height - 3 * unit - filled),

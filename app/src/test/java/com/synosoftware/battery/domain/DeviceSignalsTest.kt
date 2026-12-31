@@ -44,6 +44,13 @@ class DeviceSignalsTest {
         assertNull(snapshot.gaugeCapacityMah())
     }
 
+    @Test
+    fun aCounterAtZeroIsImplausibleAtALowLevelToo() {
+        val snapshot = reading(levelPercent = 30, chargeCounterUah = 0)
+
+        assertEquals(SignalState.IMPLAUSIBLE, snapshot.stateOf(Signal.CHARGE_COUNTER))
+    }
+
     private fun reading(
         levelPercent: Int = 60,
         currentUa: Int? = null,
