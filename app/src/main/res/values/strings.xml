@@ -1,12 +1,6 @@
 <resources>
-    <!-- above -->
-
-    <!-- allow -->
-
     <!-- app -->
     <string name="app_name">Battery Lumen</string>
-
-    <!-- best -->
 
     <!-- action -->
     <string name="action_allow">Allow</string>
@@ -58,14 +52,8 @@
     <string name="charging_hot_for">Hot for %1$s</string>
     <string name="charging_very_hot">Very hot, %1$s</string>
 
-    <!-- confidence -->
-
-    <!-- continue -->
-
     <!-- current -->
     <string name="current_label">Current</string>
-
-    <!-- daily -->
 
     <!-- decision -->
     <string name="decision_action_avoid_full">Unplug it before it is full</string>
@@ -114,8 +102,6 @@
     <!-- export -->
     <string name="export_failed">The export was not saved. Pick another place.</string>
     <string name="export_saved">Export saved</string>
-
-    <!-- full -->
 
     <!-- health -->
     <string name="health_approx_percent">About %1$s%%</string>
@@ -190,8 +176,6 @@
     <!-- level -->
     <string name="level_label">Level</string>
 
-    <!-- live -->
-
     <!-- menu -->
     <string name="menu_export_csv">Export charges (CSV)</string>
     <string name="menu_export_json">Export all data (JSON)</string>
@@ -202,18 +186,6 @@
     <string name="navigation_info">Info</string>
     <string name="navigation_now">Now</string>
     <string name="navigation_charges">Charges</string>
-
-    <!-- no -->
-
-    <!-- notification -->
-
-    <!-- now -->
-
-    <!-- recommended -->
-
-    <!-- session -->
-
-    <!-- sessions -->
 
     <!-- settings -->
     <string name="settings_design_label">Capacity in mAh</string>
@@ -253,14 +225,7 @@
     <string name="signal_loss_temperature">Advice uses the level only</string>
     <string name="signal_missing">Not reported</string>
 
-    <!-- source -->
-
-    <!-- state -->
-
-    <!-- stored -->
-
     <!-- stress -->
-    <string name="stress_excellent">Excellent</string>
     <string name="stress_good">Good</string>
     <string name="stress_high">High stress</string>
     <string name="stress_normal">OK</string>
@@ -278,10 +243,6 @@
     <string name="temperature_hot_from">Hot from %1$s</string>
     <string name="temperature_missing">No temperature reported</string>
     <string name="temperature_very_hot_at">Very hot, %1$s</string>
-
-    <!-- time -->
-
-    <!-- useful -->
 
     <!-- value -->
     <string name="value_about">about %1$s</string>
@@ -326,7 +287,6 @@
     <string name="charge_flaw_implausible">counter does not fit</string>
     <string name="charge_flaw_incomplete">not complete</string>
     <string name="charge_flaw_no_counter">no charge counter</string>
-    <string name="charge_flaw_readings">only one reading</string>
     <string name="charge_flaw_short">under %1$s min</string>
     <string name="charge_flaw_wireless">wireless</string>
     <string name="charge_from_to">%1$s%% to %2$s%%</string>

@@ -1,12 +1,6 @@
 <resources>
-    <!-- above -->
-
-    <!-- allow -->
-
     <!-- app -->
     <string name="app_name">Battery Lumen</string>
-
-    <!-- best -->
 
     <!-- action -->
     <string name="action_allow">Autoriser</string>
@@ -58,14 +52,8 @@
     <string name="charging_hot_for">Chaude pendant %1$s</string>
     <string name="charging_very_hot">Très chaude, %1$s</string>
 
-    <!-- confidence -->
-
-    <!-- continue -->
-
     <!-- current -->
     <string name="current_label">Courant</string>
-
-    <!-- daily -->
 
     <!-- decision -->
     <string name="decision_action_avoid_full">Débranchez-le avant la pleine charge</string>
@@ -114,8 +102,6 @@
     <!-- export -->
     <string name="export_failed">L\'export n\'a pas été enregistré. Choisissez un autre emplacement.</string>
     <string name="export_saved">Export enregistré</string>
-
-    <!-- full -->
 
     <!-- health -->
     <string name="health_approx_percent">Environ %1$s%%</string>
@@ -192,8 +178,6 @@
     <!-- level -->
     <string name="level_label">Niveau</string>
 
-    <!-- live -->
-
     <!-- menu -->
     <string name="menu_export_csv">Exporter les charges (CSV)</string>
     <string name="menu_export_json">Exporter toutes les données (JSON)</string>
@@ -204,18 +188,6 @@
     <string name="navigation_info">Infos</string>
     <string name="navigation_now">Maintenant</string>
     <string name="navigation_charges">Charges</string>
-
-    <!-- no -->
-
-    <!-- notification -->
-
-    <!-- now -->
-
-    <!-- recommended -->
-
-    <!-- session -->
-
-    <!-- sessions -->
 
     <!-- settings -->
     <string name="settings_design_label">Capacité en mAh</string>
@@ -255,14 +227,7 @@
     <string name="signal_loss_temperature">Les conseils n\'utilisent que le niveau</string>
     <string name="signal_missing">Non indiqué</string>
 
-    <!-- source -->
-
-    <!-- state -->
-
-    <!-- stored -->
-
     <!-- stress -->
-    <string name="stress_excellent">Excellent</string>
     <string name="stress_good">Bon</string>
     <string name="stress_high">Stress élevé</string>
     <string name="stress_normal">OK</string>
@@ -280,10 +245,6 @@
     <string name="temperature_hot_from">Chaud dès %1$s</string>
     <string name="temperature_missing">Température non indiquée</string>
     <string name="temperature_very_hot_at">Très chaud, %1$s</string>
-
-    <!-- time -->
-
-    <!-- useful -->
 
     <!-- value -->
     <string name="value_about">environ %1$s</string>
@@ -328,7 +289,6 @@
     <string name="charge_flaw_implausible">compteur incohérent</string>
     <string name="charge_flaw_incomplete">incomplète</string>
     <string name="charge_flaw_no_counter">sans compteur de charge</string>
-    <string name="charge_flaw_readings">une seule mesure</string>
     <string name="charge_flaw_short">moins de %1$s min</string>
     <string name="charge_flaw_wireless">sans fil</string>
     <string name="charge_from_to">%1$s%% à %2$s%%</string>

@@ -1,12 +1,6 @@
 <resources>
-    <!-- above -->
-
-    <!-- allow -->
-
     <!-- app -->
     <string name="app_name">Battery Lumen</string>
-
-    <!-- best -->
 
     <!-- action -->
     <string name="action_allow">Erlauben</string>
@@ -58,14 +52,8 @@
     <string name="charging_hot_for">Heiß für %1$s</string>
     <string name="charging_very_hot">Sehr heiß, %1$s</string>
 
-    <!-- confidence -->
-
-    <!-- continue -->
-
     <!-- current -->
     <string name="current_label">Stromstärke</string>
-
-    <!-- daily -->
 
     <!-- decision -->
     <string name="decision_action_avoid_full">Vor dem Vollladen trennen</string>
@@ -114,8 +102,6 @@
     <!-- export -->
     <string name="export_failed">Der Export wurde nicht gespeichert. Wähle einen anderen Ort.</string>
     <string name="export_saved">Export gespeichert</string>
-
-    <!-- full -->
 
     <!-- health -->
     <string name="health_approx_percent">Etwa %1$s%%</string>
@@ -190,8 +176,6 @@
     <!-- level -->
     <string name="level_label">Stand</string>
 
-    <!-- live -->
-
     <!-- menu -->
     <string name="menu_export_csv">Ladevorgänge exportieren (CSV)</string>
     <string name="menu_export_json">Alle Daten exportieren (JSON)</string>
@@ -202,18 +186,6 @@
     <string name="navigation_info">Info</string>
     <string name="navigation_now">Jetzt</string>
     <string name="navigation_charges">Laden</string>
-
-    <!-- no -->
-
-    <!-- notification -->
-
-    <!-- now -->
-
-    <!-- recommended -->
-
-    <!-- session -->
-
-    <!-- sessions -->
 
     <!-- settings -->
     <string name="settings_design_label">Kapazität in mAh</string>
@@ -253,14 +225,7 @@
     <string name="signal_loss_temperature">Der Rat nutzt nur den Akkustand</string>
     <string name="signal_missing">Nicht gemeldet</string>
 
-    <!-- source -->
-
-    <!-- state -->
-
-    <!-- stored -->
-
     <!-- stress -->
-    <string name="stress_excellent">Ausgezeichnet</string>
     <string name="stress_good">Gut</string>
     <string name="stress_high">Hohe Belastung</string>
     <string name="stress_normal">OK</string>
@@ -278,10 +243,6 @@
     <string name="temperature_hot_from">Heiß ab %1$s</string>
     <string name="temperature_missing">Keine Temperatur gemeldet</string>
     <string name="temperature_very_hot_at">Sehr heiß, %1$s</string>
-
-    <!-- time -->
-
-    <!-- useful -->
 
     <!-- value -->
     <string name="value_about">etwa %1$s</string>
@@ -326,7 +287,6 @@
     <string name="charge_flaw_implausible">Zähler passt nicht</string>
     <string name="charge_flaw_incomplete">nicht vollständig</string>
     <string name="charge_flaw_no_counter">kein Ladezähler</string>
-    <string name="charge_flaw_readings">nur ein Messwert</string>
     <string name="charge_flaw_short">unter %1$s Min.</string>
     <string name="charge_flaw_wireless">kabellos</string>
     <string name="charge_from_to">%1$s%% bis %2$s%%</string>

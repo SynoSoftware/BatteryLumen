@@ -5,24 +5,15 @@ import androidx.compose.ui.graphics.Color
 // Core palette.
 val Slate950 = Color(0xFF060E20)
 val Slate900 = Color(0xFF0B1326)
-val Slate850 = Color(0xFF131B2E)
-val Slate800 = Color(0xFF171F33)
-val Slate700 = Color(0xFF222A3D)
 val Slate600 = Color(0xFF2D3449)
 val Slate500 = Color(0xFF3C4A5F)
 val Slate300 = Color(0xFFBACAC5)
 val Slate200 = Color(0xFFD4D9E1)
-val Slate100 = Color(0xFFF4FBF8)
 
-val Teal100 = Color(0xFFB9FFF4)
 val Teal300 = Color(0xFF57F1DB)
-val Teal400 = Color(0xFF3CDDC7)
-val Teal500 = Color(0xFF26C6DA)
 val Teal600 = Color(0xFF006B5F)
 
-val Amber200 = Color(0xFFFFD1AA)
 val Amber300 = Color(0xFFFFB875)
-val Amber500 = Color(0xFFFFB300)
 val Amber600 = Color(0xFFB46A00)
 
 val Green300 = Color(0xFF7EE2A8)

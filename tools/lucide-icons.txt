@@ -2,15 +2,12 @@
 battery-full
 battery-charging
 bell
-alarm-clock
 heart
 history
 info
-moon
 more-vertical
 check
 settings
-sun
 thermometer
 triangle-alert
 x
