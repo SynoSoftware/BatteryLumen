@@ -189,6 +189,9 @@
     <string name="navigation_now">Agora</string>
     <string name="navigation_charges">Cargas</string>
 
+    <!-- recording -->
+    <string name="recording_failed">Esta carga não está sendo registrada, e o alarme pode não tocar. Libere espaço.</string>
+
     <!-- settings -->
     <string name="settings_design_label">Capacidade em mAh</string>
     <string name="settings_design_title">Capacidade quando nova</string>

@@ -67,6 +67,9 @@ private val SESSION_COLUMNS = listOf(
     Column("seconds_at_85_percent_or_more") { it.session.timeAbove85Sec },
     Column("seconds_at_90_percent_or_more") { it.session.timeAbove90Sec },
     Column("seconds_at_95_percent_or_more") { it.session.timeAbove95Sec },
+    Column("seconds_at_35c_and_90_percent_or_more") { it.session.timeWarmAndAbove90Sec },
+    Column("seconds_at_40c_and_85_percent_or_more") { it.session.timeHotAndAbove85Sec },
+    Column("seconds_at_43c_and_90_percent_or_more") { it.session.timeVeryHotAndAbove90Sec },
     Column("alarm_target_percent") { it.session.alarm?.targetPercent },
     Column("alarm_at") { row -> row.session.alarm?.let { utc(it.timeMs) } },
     Column("alarm_rang") { it.session.alarm?.rang },
@@ -83,7 +86,7 @@ fun sessionsCsv(sessions: List<ExportedSession>): String = buildString {
     }
 }
 
-/** Everything the app holds, as JSON: the settings, the sessions and each session's readings. */
+/** The sessions with their readings as JSON, and the settings that the figures depend on. */
 fun exportJson(
     sessions: List<ExportedSession>,
     targetChargePercent: Int,

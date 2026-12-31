@@ -27,6 +27,7 @@ fun ChargeSessionEntity.toMetrics(): ChargeSessionMetrics {
         timeAbove85Sec = timeAbove85Sec,
         timeAbove90Sec = timeAbove90Sec,
         timeAbove95Sec = timeAbove95Sec,
+        timeWarmAndAbove90Sec = timeWarmAndAbove90Sec,
         timeHotAndAbove85Sec = timeHotAndAbove85Sec,
         timeVeryHotAndAbove90Sec = timeVeryHotAndAbove90Sec,
         longestGapSec = longestGapSec,

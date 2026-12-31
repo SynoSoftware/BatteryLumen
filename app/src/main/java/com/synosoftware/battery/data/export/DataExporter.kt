@@ -54,7 +54,7 @@ class DataExporter(
                 // A document provider may refuse the mode, and Android passes its exception on.
                 throw IOException("The document provider refused to open the document", refused)
             }
-            val document = checkNotNull(opened) { "The document did not open for writing" }
+            val document = opened ?: throw IOException("The document did not open for writing")
             document.use { it.write(text.toByteArray()) }
         }
     }

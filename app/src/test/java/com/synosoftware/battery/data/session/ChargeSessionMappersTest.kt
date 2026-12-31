@@ -38,6 +38,7 @@ class ChargeSessionMappersTest {
             timeAbove95Sec = 8L,
             timeHotAndAbove85Sec = 9L,
             timeVeryHotAndAbove90Sec = 10L,
+            timeWarmAndAbove90Sec = 11L,
             lastNotifiedTargetPercent = 60,
             alarmAtMs = 50_000L,
             alarmRang = false,
@@ -53,7 +54,7 @@ class ChargeSessionMappersTest {
         assertEquals(1_200_000, metrics.startChargeCounterUah)
         assertEquals(2_100_000, metrics.currentChargeCounterUah)
         assertEquals(
-            listOf(1L, 2L, 3L, 4L, 7L, 5L, 6L, 8L, 9L, 10L),
+            listOf(1L, 2L, 3L, 4L, 7L, 5L, 6L, 8L, 9L, 10L, 11L),
             listOf(
                 metrics.timeAbove35Sec,
                 metrics.timeAbove40Sec,
@@ -65,6 +66,7 @@ class ChargeSessionMappersTest {
                 metrics.timeAbove95Sec,
                 metrics.timeHotAndAbove85Sec,
                 metrics.timeVeryHotAndAbove90Sec,
+                metrics.timeWarmAndAbove90Sec,
             ),
         )
     }

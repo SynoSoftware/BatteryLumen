@@ -1,6 +1,7 @@
 package com.synosoftware.battery.ui
 
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.synosoftware.battery.data.ChargeRecorder
@@ -36,6 +37,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
@@ -134,13 +136,24 @@ class BatteryViewModel(
 
     init {
         viewModelScope.launch {
+            var lastFailed = false
             batteryMonitor.snapshots().collect { snapshot ->
                 latestSnapshot.value = snapshot
-                // The first reading waits for the stored settings: with the default alarm level it
-                // could pass the person's own level in silence.
-                val preferences = settingsRepository.preferences.first()
-                if (recorder.record(snapshot, preferences)) {
-                    _events.trySend(BatteryEvent.TargetReached(preferences.targetChargePercent))
+                try {
+                    // The first reading waits for the stored settings: with the default alarm level it
+                    // could pass the person's own level in silence.
+                    val preferences = settingsRepository.preferences.first()
+                    if (recorder.record(snapshot, preferences)) {
+                        _events.trySend(BatteryEvent.TargetReached(preferences.targetChargePercent))
+                    }
+                    lastFailed = false
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.e(TAG, "The reading was not recorded", failure)
+                    // A full disk fails every few seconds, and the person hears of it once.
+                    if (!lastFailed) _events.trySend(BatteryEvent.RecordingFailed)
+                    lastFailed = true
                 }
             }
         }
@@ -208,9 +221,6 @@ class BatteryViewModel(
                 true
             } catch (failure: IOException) {
                 false
-            } catch (failure: IllegalStateException) {
-                // The document provider gave no stream to write to.
-                false
             }
             _events.trySend(BatteryEvent.Exported(saved))
         }
@@ -254,4 +264,8 @@ class BatteryViewModel(
         val trend: CapacityTrend = CapacityTrend.MoreSessionsNeeded,
         val rates: Map<RateKey, Double> = emptyMap(),
     )
+
+    private companion object {
+        const val TAG = "BatteryViewModel"
+    }
 }

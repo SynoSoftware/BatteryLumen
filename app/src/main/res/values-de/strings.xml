@@ -187,6 +187,9 @@
     <string name="navigation_now">Jetzt</string>
     <string name="navigation_charges">Laden</string>
 
+    <!-- recording -->
+    <string name="recording_failed">Dieser Ladevorgang wird nicht aufgezeichnet, und der Alarm bleibt vielleicht stumm. Gib Speicherplatz frei.</string>
+
     <!-- settings -->
     <string name="settings_design_label">Kapazität in mAh</string>
     <string name="settings_design_title">Kapazität im Neuzustand</string>

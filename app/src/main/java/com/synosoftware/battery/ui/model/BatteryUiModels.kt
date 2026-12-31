@@ -115,6 +115,9 @@ data class BatteryUiState(
 sealed interface BatteryEvent {
     data class TargetReached(val targetPercent: Int) : BatteryEvent
 
+    /** A reading could not be stored, so neither the charge nor the alarm can be relied on. */
+    data object RecordingFailed : BatteryEvent
+
     /** An export ended; [saved] is false when the chosen document could not be written. */
     data class Exported(val saved: Boolean) : BatteryEvent
 }

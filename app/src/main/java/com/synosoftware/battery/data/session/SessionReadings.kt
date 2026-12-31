@@ -127,10 +127,9 @@ private fun newSession(
 }
 
 private fun ChargeSessionEntity.sampledBy(snapshot: BatterySnapshot): ChargeSessionEntity {
-    val seconds = secondsTo(snapshot)
     val temperature = snapshot.plausibleTemperatureC
 
-    return exposedFor(seconds, snapshot).copy(
+    return exposedFor(exposureSecTo(snapshot), snapshot).copy(
         lastSeenAtMs = snapshot.timestampMs,
         currentLevelPercent = snapshot.levelPercent,
         currentChargeCounterUah = snapshot.chargeCounterUah ?: currentChargeCounterUah,
@@ -141,7 +140,7 @@ private fun ChargeSessionEntity.sampledBy(snapshot: BatterySnapshot): ChargeSess
         chargingState = snapshot.chargingState,
         sampleCount = sampleCount + 1,
         gainPercent = (snapshot.levelPercent - startLevelPercent).coerceAtLeast(0),
-        longestGapSec = maxOf(longestGapSec, seconds),
+        longestGapSec = maxOf(longestGapSec, secondsTo(snapshot)),
     )
 }
 
@@ -189,6 +188,16 @@ private fun ChargeSessionEntity.endedAtLastReading(): ChargeSessionEntity {
 
 private fun ChargeSessionEntity.secondsTo(snapshot: BatterySnapshot): Long {
     return (snapshot.timestampMs - lastSeenAtMs).coerceAtLeast(0L) / 1000L
+}
+
+/**
+ * The seconds that the time up to [snapshot] adds to the exposure counters. They are counted from
+ * the start of the session, because each gap cut to whole seconds would lose half a second at
+ * every reading of the open app.
+ */
+private fun ChargeSessionEntity.exposureSecTo(snapshot: BatterySnapshot): Long {
+    fun secondsIn(timeMs: Long) = (timeMs - startedAtMs) / 1000L
+    return (secondsIn(snapshot.timestampMs) - secondsIn(lastSeenAtMs)).coerceAtLeast(0L)
 }
 
 private class Exposure(

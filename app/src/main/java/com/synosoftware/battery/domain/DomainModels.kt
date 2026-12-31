@@ -96,6 +96,7 @@ data class ChargeSessionMetrics(
     val timeAbove85Sec: Long = 0L,
     val timeAbove90Sec: Long = 0L,
     val timeAbove95Sec: Long = 0L,
+    val timeWarmAndAbove90Sec: Long = 0L,
     val timeHotAndAbove85Sec: Long = 0L,
     val timeVeryHotAndAbove90Sec: Long = 0L,
     /** The longest time between two readings of the session. */

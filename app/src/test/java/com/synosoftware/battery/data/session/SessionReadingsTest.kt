@@ -49,9 +49,32 @@ class SessionReadingsTest {
         assertEquals(120L, session?.timeAbove35Sec)
         assertEquals(60L, session?.timeAbove40Sec)
         assertEquals(0L, session?.timeAbove43Sec)
+        assertEquals(0L, session?.timeAbove45Sec)
+        assertEquals(120L, session?.timeAbove80Sec)
         assertEquals(60L, session?.timeAbove85Sec)
         assertEquals(0L, session?.timeAbove90Sec)
+        assertEquals(0L, session?.timeAbove95Sec)
         assertEquals(60L, session?.timeHotAndAbove85Sec)
+    }
+
+    @Test
+    fun veryHotNearFullCountsBetweenTwoReadings() {
+        val session = record(
+            reading(minute = 0, level = 91, temperatureC = 44f),
+            reading(minute = 1, level = 92, temperatureC = 44f),
+        ).active
+
+        assertEquals(60L, session?.timeHotAndAbove85Sec)
+        assertEquals(60L, session?.timeVeryHotAndAbove90Sec)
+    }
+
+    @Test
+    fun readingsBetweenWholeSecondsLoseNoTime() {
+        val readings = List(41) { index ->
+            reading(minute = 0, level = 86, temperatureC = 41f).copy(timestampMs = index * 1_500L)
+        }
+
+        assertEquals(60L, record(*readings.toTypedArray()).active?.timeAbove40Sec)
     }
 
     @Test

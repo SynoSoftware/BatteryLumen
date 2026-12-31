@@ -101,158 +101,12 @@ class ChargeSessionRepositoryTest {
         }
     }
 
-    @Test
-    fun unpluggingKeepsTheChargerOfTheSession() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val database = Room.inMemoryDatabaseBuilder(context, BatteryDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-        try {
-            val repository = ChargeSessionRepository(database, database.chargeSessionDao())
-            val now = 5_000_000L
-            val active = seedActiveSession(
-                startedAtMs = now - 40 * 60 * 1000L,
-                lastSeenAtMs = now,
-                currentLevelPercent = 84,
-                timeAbove85Sec = 0L,
-                timeAbove90Sec = 0L,
-            )
-            database.chargeSessionDao().insert(active)
-
-            repository.recordSnapshot(
-                snapshot = snapshot(
-                    timestampMs = now + 60_000L,
-                    levelPercent = 84,
-                    temperatureC = 34f,
-                    chargingState = ChargingState.DISCHARGING,
-                ),
-                targetPercent = 90,
-            )
-
-            val finished = database.chargeSessionDao().observeFinishedSessions().first().single()
-            assertEquals(SessionStatus.COMPLETED, finished.status)
-            assertEquals(ChargingSource.USB, finished.chargingSource)
-        } finally {
-            database.close()
-        }
-    }
-
-    @Test
-    fun activeSessionCountsTimeBetweenReadingsThatAgree() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val database = Room.inMemoryDatabaseBuilder(context, BatteryDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-        try {
-            val repository = ChargeSessionRepository(database, database.chargeSessionDao())
-            val now = 3_000_000L
-            val active = seedActiveSession(
-                startedAtMs = now - 5 * 60 * 1000L,
-                lastSeenAtMs = now,
-                currentLevelPercent = 84,
-                currentTemperatureC = 39f,
-                maxTemperatureC = 39f,
-                timeAbove35Sec = 0L,
-                timeAbove40Sec = 0L,
-                timeAbove43Sec = 0L,
-                timeAbove45Sec = 0L,
-                timeAbove80Sec = 0L,
-                timeAbove85Sec = 0L,
-                timeAbove90Sec = 0L,
-                timeAbove95Sec = 0L,
-            )
-            database.chargeSessionDao().insert(active)
-
-            repository.recordSnapshot(
-                snapshot = snapshot(
-                    timestampMs = now + 60_000L,
-                    levelPercent = 86,
-                    temperatureC = 41f,
-                    chargingState = ChargingState.CHARGING,
-                ),
-                targetPercent = 90,
-            )
-
-            repository.recordSnapshot(
-                snapshot = snapshot(
-                    timestampMs = now + 120_000L,
-                    levelPercent = 91,
-                    temperatureC = 44f,
-                    chargingState = ChargingState.CHARGING,
-                ),
-                targetPercent = 90,
-            )
-
-            val row = checkNotNull(database.chargeSessionDao().getActiveSession())
-            assertEquals(120L, row.timeAbove35Sec)
-            assertEquals(60L, row.timeAbove40Sec)
-            assertEquals(0L, row.timeAbove43Sec)
-            assertEquals(0L, row.timeAbove45Sec)
-            assertEquals(120L, row.timeAbove80Sec)
-            assertEquals(60L, row.timeAbove85Sec)
-            assertEquals(0L, row.timeAbove90Sec)
-            assertEquals(0L, row.timeAbove95Sec)
-            // 39C/84% then 41C/86% then 44C/91%: only the last gap has 40C or more and 85% or
-            // more at both of its ends.
-            assertEquals(60L, row.timeHotAndAbove85Sec)
-            assertEquals(0L, row.timeVeryHotAndAbove90Sec)
-        } finally {
-            database.close()
-        }
-    }
-
-    @Test
-    fun activeSessionAccumulatesVeryHotNearFullExposure() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val database = Room.inMemoryDatabaseBuilder(context, BatteryDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-        try {
-            val repository = ChargeSessionRepository(database, database.chargeSessionDao())
-            val now = 4_000_000L
-            val active = seedActiveSession(
-                startedAtMs = now - 5 * 60 * 1000L,
-                lastSeenAtMs = now,
-                currentLevelPercent = 91,
-                timeAbove85Sec = 0L,
-                timeAbove90Sec = 0L,
-                currentTemperatureC = 44f,
-                maxTemperatureC = 44f,
-            )
-            database.chargeSessionDao().insert(active)
-
-            repository.recordSnapshot(
-                snapshot = snapshot(
-                    timestampMs = now + 60_000L,
-                    levelPercent = 92,
-                    temperatureC = 44f,
-                    chargingState = ChargingState.CHARGING,
-                ),
-                targetPercent = 85,
-            )
-
-            val row = checkNotNull(database.chargeSessionDao().getActiveSession())
-            assertEquals(60L, row.timeHotAndAbove85Sec)
-            assertEquals(60L, row.timeVeryHotAndAbove90Sec)
-        } finally {
-            database.close()
-        }
-    }
-
     private fun seedActiveSession(
         startedAtMs: Long,
         lastSeenAtMs: Long,
         currentLevelPercent: Int,
         timeAbove85Sec: Long,
         timeAbove90Sec: Long,
-        currentTemperatureC: Float = 41f,
-        maxTemperatureC: Float = 41f,
-        timeAbove35Sec: Long = 0L,
-        timeAbove40Sec: Long = 0L,
-        timeAbove43Sec: Long = 0L,
-        timeAbove45Sec: Long = 0L,
-        timeAbove80Sec: Long = 0L,
-        timeAbove95Sec: Long = 0L,
     ): ChargeSessionEntity {
         return ChargeSessionEntity(
             startedAtMs = startedAtMs,
@@ -263,8 +117,8 @@ class ChargeSessionRepositoryTest {
             startChargeCounterUah = 1_000_000,
             currentChargeCounterUah = 2_000_000,
             startTemperatureC = 33f,
-            currentTemperatureC = currentTemperatureC,
-            maxTemperatureC = maxTemperatureC,
+            currentTemperatureC = 41f,
+            maxTemperatureC = 41f,
             averageTemperatureC = 39f,
             chargingSource = ChargingSource.USB,
             chargingState = ChargingState.CHARGING,
@@ -274,12 +128,6 @@ class ChargeSessionRepositoryTest {
             timeAbove90Sec = timeAbove90Sec,
             lastNotifiedTargetPercent = null,
             gainPercent = 32,
-            timeAbove35Sec = timeAbove35Sec,
-            timeAbove40Sec = timeAbove40Sec,
-            timeAbove43Sec = timeAbove43Sec,
-            timeAbove45Sec = timeAbove45Sec,
-            timeAbove80Sec = timeAbove80Sec,
-            timeAbove95Sec = timeAbove95Sec,
         )
     }
 

@@ -98,6 +98,11 @@ fun BatteryAppRoot(
                         context.T(R.string.target_reached_snackbar, event.targetPercent),
                     )
 
+                    BatteryEvent.RecordingFailed -> snackbarHostState.showSnackbar(
+                        message = context.T(R.string.recording_failed),
+                        duration = SnackbarDuration.Long,
+                    )
+
                     is BatteryEvent.Exported -> snackbarHostState.showSnackbar(
                         context.T(if (event.saved) R.string.export_saved else R.string.export_failed),
                     )
