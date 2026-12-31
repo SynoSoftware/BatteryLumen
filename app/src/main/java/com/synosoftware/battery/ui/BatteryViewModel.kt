@@ -12,7 +12,6 @@ import com.synosoftware.battery.data.preferences.AppLanguage
 import com.synosoftware.battery.data.preferences.SettingsRepository
 import com.synosoftware.battery.data.preferences.TemperatureUnit
 import com.synosoftware.battery.data.preferences.ThemeMode
-import com.synosoftware.battery.data.preferences.UserPreferences
 import com.synosoftware.battery.data.session.ChargeSessionRepository
 import com.synosoftware.battery.domain.BatterySnapshot
 import com.synosoftware.battery.domain.CapacityEstimate
@@ -39,18 +38,20 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -64,17 +65,12 @@ class BatteryViewModel(
 ) : ViewModel() {
     private val latestSnapshot = MutableStateFlow<BatterySnapshot?>(null)
     private val access = MutableStateFlow(readAccess())
-    private val userPreferences = settingsRepository.preferences.stateIn(
-        viewModelScope,
-        SharingStarted.Eagerly,
-        UserPreferences(),
-    )
 
     // Everything read from finished sessions. It is worked out when a session ends or the
     // design capacity changes, off the main thread, and kept between battery readings.
     private val sessionHistory = combine(
         sessionRepository.observeFinishedSessions(),
-        userPreferences.map { it.designCapacityMah }.distinctUntilChanged(),
+        settingsRepository.preferences.map { it.designCapacityMah }.distinctUntilChanged(),
     ) { finished, designCapacityMah -> summarize(finished, designCapacityMah) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, History())
@@ -90,11 +86,14 @@ class BatteryViewModel(
         .distinctUntilChanged()
         .flatMapLatest { sessionId -> sessionId?.let(::readings) ?: flowOf(emptyList()) }
 
-    private val _events = MutableSharedFlow<BatteryEvent>(extraBufferCapacity = 1)
-    val events = _events.asSharedFlow()
+    // An event waits here for the interface: the first reading can pass the target before it is drawn.
+    // Only one waits, and a later one is dropped meanwhile, so old messages do not queue up.
+    private val _events = Channel<BatteryEvent>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
+    val events = _events.receiveAsFlow()
 
-    val uiState: StateFlow<BatteryUiState> = combine(
-        userPreferences,
+    /** Null until the stored settings are read, because nothing can be drawn in the right language and theme before. */
+    val uiState: StateFlow<BatteryUiState?> = combine(
+        settingsRepository.preferences,
         sessionHistory,
         combine(activeSession, latestReadings, ::Pair),
         latestSnapshot,
@@ -130,16 +129,18 @@ class BatteryViewModel(
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
-        BatteryUiState(),
+        null,
     )
 
     init {
         viewModelScope.launch {
             batteryMonitor.snapshots().collect { snapshot ->
                 latestSnapshot.value = snapshot
-                val preferences = userPreferences.value
+                // The first reading waits for the stored settings: with the default alarm level it
+                // could pass the person's own level in silence.
+                val preferences = settingsRepository.preferences.first()
                 if (recorder.record(snapshot, preferences)) {
-                    _events.tryEmit(BatteryEvent.TargetReached(preferences.targetChargePercent))
+                    _events.trySend(BatteryEvent.TargetReached(preferences.targetChargePercent))
                 }
             }
         }
@@ -211,7 +212,7 @@ class BatteryViewModel(
                 // The document provider gave no stream to write to.
                 false
             }
-            _events.tryEmit(BatteryEvent.Exported(saved))
+            _events.trySend(BatteryEvent.Exported(saved))
         }
     }
 

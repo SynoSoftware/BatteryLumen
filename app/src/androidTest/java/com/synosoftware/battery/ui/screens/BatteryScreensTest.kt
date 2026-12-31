@@ -209,7 +209,7 @@ class BatteryScreensTest {
 
     private fun sampleNowState(): BatteryUiState {
         return BatteryUiState(
-            preferences = UserPreferences(targetChargePercent = 85, designCapacityMah = 5000),
+            preferences = UserPreferences(targetChargePercent = 85, designCapacityMah = 5000, recordingNoteRead = true),
             health = BatteryHealth(
                 capacityMah = 4000,
                 capacityRangeMah = 3900..4100,

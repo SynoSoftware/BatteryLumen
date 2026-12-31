@@ -2,7 +2,9 @@ package com.synosoftware.battery.i18n
 
 import com.synosoftware.battery.R
 import com.synosoftware.battery.data.battery.BatteryUse
+import com.synosoftware.battery.data.preferences.AppLanguage
 import com.synosoftware.battery.data.preferences.TemperatureUnit
+import com.synosoftware.battery.data.preferences.ThemeMode
 import com.synosoftware.battery.domain.BatteryCondition
 import com.synosoftware.battery.domain.BatteryHealth
 import com.synosoftware.battery.domain.BatterySnapshot
@@ -26,6 +28,19 @@ import com.synosoftware.battery.domain.StressLevel
 import com.synosoftware.battery.domain.TOO_HOT_C
 import com.synosoftware.battery.domain.isMonitored
 import com.synosoftware.battery.domain.stateOf
+
+fun languageText(language: AppLanguage): UiText = when (language) {
+    AppLanguage.ENGLISH -> TR(R.string.language_name_en)
+    AppLanguage.PORTUGUESE -> TR(R.string.language_name_pt)
+    AppLanguage.GERMAN -> TR(R.string.language_name_de)
+    AppLanguage.FRENCH -> TR(R.string.language_name_fr)
+}
+
+fun themeText(mode: ThemeMode): UiText = when (mode) {
+    ThemeMode.SYSTEM -> TR(R.string.settings_theme_system)
+    ThemeMode.LIGHT -> TR(R.string.settings_theme_light)
+    ThemeMode.DARK -> TR(R.string.settings_theme_dark)
+}
 
 fun evidenceText(grade: EvidenceGrade): UiText = when (grade) {
     EvidenceGrade.MEASURED -> TR(R.string.evidence_measured)

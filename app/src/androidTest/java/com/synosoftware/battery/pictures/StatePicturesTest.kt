@@ -241,7 +241,7 @@ class StatePicturesTest {
             )
         }
         return BatteryUiState(
-            preferences = UserPreferences(designCapacityMah = designCapacityMah),
+            preferences = UserPreferences(designCapacityMah = designCapacityMah, recordingNoteRead = true),
             currentSnapshot = snapshot,
             health = batteryHealth(
                 snapshot = snapshot,

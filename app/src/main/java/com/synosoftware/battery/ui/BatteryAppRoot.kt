@@ -2,39 +2,31 @@ package com.synosoftware.battery.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
-import androidx.compose.foundation.*
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text as AppText
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.synosoftware.battery.BuildConfig
 import com.synosoftware.battery.R
 import com.synosoftware.battery.data.export.ExportFormat
 import com.synosoftware.battery.data.preferences.AppLanguage
 import com.synosoftware.battery.data.preferences.ThemeMode
-import com.synosoftware.battery.gaugelog.GaugeLogMenuItems
-import com.synosoftware.battery.ui.components.AppButton
-import com.synosoftware.battery.ui.components.CardTitle
+import com.synosoftware.battery.domain.plausibleTemperatureC
 import com.synosoftware.battery.ui.components.LucideIcon
-import com.synosoftware.battery.ui.components.StatusLine
-import com.synosoftware.battery.ui.components.StatusTone
 import com.synosoftware.battery.ui.model.BatteryEvent
 import com.synosoftware.battery.ui.model.BatteryTab
 import com.synosoftware.battery.ui.model.BatteryUiState
@@ -49,6 +41,9 @@ import com.synosoftware.battery.ui.theme.NORMAL_C
 import com.synosoftware.battery.ui.theme.heatBackdrop
 import com.synosoftware.battery.i18n.Localized
 import com.synosoftware.battery.i18n.T
+import com.synosoftware.battery.i18n.asString
+import com.synosoftware.battery.i18n.languageText
+import com.synosoftware.battery.i18n.themeText
 import com.synosoftware.battery.i18n.withLanguage
 import kotlinx.coroutines.launch
 
@@ -56,8 +51,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun BatteryAppRoot(
     viewModel: BatteryViewModel,
+    state: BatteryUiState,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preferences = state.preferences
     val baseContext = LocalContext.current
     val localizedContext = remember(baseContext, preferences.language) { baseContext.withLanguage(preferences.language) }
@@ -72,26 +67,20 @@ fun BatteryAppRoot(
         val pagerState = rememberPagerState(pageCount = { BatteryTab.entries.size })
         val scope = rememberCoroutineScope()
         val snackbarHostState = remember { SnackbarHostState() }
-        val context = LocalContext.current
-        val mainRoute = "main"
-        val settingsRoute = "settings/{$SETTINGS_CARD}"
+        // The events are collected once, and each message takes the language set at that moment.
+        val context by rememberUpdatedState(LocalContext.current)
         val openSettings = { card: SettingsCard ->
             navController.navigate("settings/${card.name}") {
                 launchSingleTop = true
             }
         }
-        val chargeRoute = "charge/{$CHARGE_ID}"
         val openCharge = { sessionId: Long -> navController.navigate("charge/$sessionId") { launchSingleTop = true } }
-        val entry = navController.currentBackStackEntryAsState().value
-        val currentRoute = entry?.destination?.route ?: mainRoute
-        val currentTab = BatteryTab.entries[pagerState.currentPage]
         val showTab = { tab: BatteryTab ->
             scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
             Unit
         }
-        // The charge a page shows gives the page its colour, and elsewhere the battery now does.
-        val shownCharge = entry?.takeIf { currentRoute == chargeRoute }?.arguments?.getString(CHARGE_ID)
-            ?.let { state.charge(it.toLong()) }
+        val tabs = OpenPage.Tabs(BatteryTab.entries[pagerState.currentPage])
+        val page = navController.currentBackStackEntryAsState().value?.openPage(tabs) ?: tabs
         var activeQuickSetting by rememberSaveable { mutableStateOf<QuickSetting?>(null) }
         // The number of charges the demo year would delete, while the app asks about it.
         var chargesAtRisk by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -118,12 +107,13 @@ fun BatteryAppRoot(
 
         Box(
             Modifier.heatBackdrop(
+                // The charge a page shows gives the page its colour, and elsewhere the battery now does.
                 temperatureC = when {
-                    currentRoute == chargeRoute -> shownCharge?.session?.maxTemperatureC
-                    currentRoute == mainRoute && currentTab == BatteryTab.HEALTH -> NORMAL_C
-                    else -> state.currentSnapshot?.temperatureC
+                    page is OpenPage.Charge -> state.charge(page.sessionId)?.session?.maxTemperatureC
+                    page is OpenPage.Tabs && page.tab == BatteryTab.HEALTH -> NORMAL_C
+                    else -> state.currentSnapshot?.plausibleTemperatureC
                 },
-                glows = currentRoute == mainRoute && (currentTab == BatteryTab.NOW || currentTab == BatteryTab.HEALTH),
+                glows = page is OpenPage.Tabs && (page.tab == BatteryTab.NOW || page.tab == BatteryTab.HEALTH),
             ),
         ) {
             Scaffold(
@@ -132,12 +122,12 @@ fun BatteryAppRoot(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
                     AppTopBar(
-                        titleRes = when (currentRoute) {
-                            settingsRoute -> R.string.settings_title
-                            chargeRoute -> R.string.charge_title
-                            else -> currentTab.titleRes
+                        titleRes = when (page) {
+                            is OpenPage.Tabs -> page.tab.titleRes
+                            is OpenPage.Charge -> R.string.charge_title
+                            OpenPage.Settings -> R.string.settings_title
                         },
-                        onBack = { navController.popBackStack(); Unit }.takeIf { currentRoute != mainRoute },
+                        onBack = { navController.popBackStack(); Unit }.takeIf { page !is OpenPage.Tabs },
                         currentThemeMode = preferences.themeMode,
                         currentLanguage = preferences.language,
                         onSettingsOpen = { openSettings(SettingsCard.entries.first()) },
@@ -156,16 +146,16 @@ fun BatteryAppRoot(
                     )
                 },
                 bottomBar = {
-                    if (currentRoute == mainRoute) {
-                        AppBottomBar(currentTab = currentTab, onNavigate = showTab)
+                    if (page is OpenPage.Tabs) {
+                        AppBottomBar(currentTab = page.tab, onNavigate = showTab)
                     }
                 },
             ) { padding ->
                 NavHost(
                     navController = navController,
-                    startDestination = mainRoute,
+                    startDestination = TABS_ROUTE,
                 ) {
-                    composable(mainRoute) {
+                    composable(TABS_ROUTE) {
                         MainTabsPager(
                             state = state,
                             pagerState = pagerState,
@@ -178,8 +168,8 @@ fun BatteryAppRoot(
                             onOpenSettings = openSettings,
                         )
                     }
-                    composable(chargeRoute) { entry ->
-                        val sessionId = checkNotNull(entry.arguments?.getString(CHARGE_ID)).toLong()
+                    composable(CHARGE_ROUTE) { entry ->
+                        val sessionId = entry.sessionId
                         val readings by remember(sessionId) { viewModel.readings(sessionId) }
                             .collectAsStateWithLifecycle(initialValue = null)
                         // After Android restored the page, the charges take a moment to load.
@@ -193,7 +183,7 @@ fun BatteryAppRoot(
                             )
                         }
                     }
-                    composable(settingsRoute) { entry ->
+                    composable(SETTINGS_ROUTE) { entry ->
                         SettingsScreen(
                             state = state,
                             openAt = SettingsCard.valueOf(checkNotNull(entry.arguments?.getString(SETTINGS_CARD))),
@@ -214,7 +204,7 @@ fun BatteryAppRoot(
             QuickSetting.LANGUAGE -> QuickSettingSheet(
                 title = T(R.string.settings_language_title),
                 options = AppLanguage.entries,
-                optionLabel = { T(languageNameRes(it)) },
+                optionLabel = { languageText(it).asString() },
                 isSelected = { it == preferences.language },
                 onSelect = { language ->
                     viewModel.setLanguage(language)
@@ -226,7 +216,7 @@ fun BatteryAppRoot(
             QuickSetting.THEME -> QuickSettingSheet(
                 title = T(R.string.settings_theme_title),
                 options = ThemeMode.entries,
-                optionLabel = { T(themeLabel(it)) },
+                optionLabel = { themeText(it).asString() },
                 isSelected = { it == preferences.themeMode },
                 onSelect = { mode ->
                     viewModel.setThemeMode(mode)
@@ -253,11 +243,29 @@ fun BatteryAppRoot(
 
 private const val SETTINGS_CARD = "card"
 private const val CHARGE_ID = "id"
+private const val TABS_ROUTE = "main"
+private const val SETTINGS_ROUTE = "settings/{$SETTINGS_CARD}"
+private const val CHARGE_ROUTE = "charge/{$CHARGE_ID}"
 
-private enum class QuickSetting {
-    LANGUAGE,
-    THEME,
+/** The page on the screen, which decides the title, the bars and the backdrop around it. */
+private sealed interface OpenPage {
+    data class Tabs(val tab: BatteryTab) : OpenPage
+
+    data class Charge(val sessionId: Long) : OpenPage
+
+    data object Settings : OpenPage
 }
+
+/** The page of this entry. The pager and not the entry knows the open tab, so [tabs] brings it. */
+private fun NavBackStackEntry.openPage(tabs: OpenPage.Tabs): OpenPage = when (destination.route) {
+    CHARGE_ROUTE -> OpenPage.Charge(sessionId)
+    SETTINGS_ROUTE -> OpenPage.Settings
+    else -> tabs
+}
+
+/** The charge that an entry of [CHARGE_ROUTE] shows. */
+private val NavBackStackEntry.sessionId: Long
+    get() = checkNotNull(arguments?.getString(CHARGE_ID)).toLong()
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -310,115 +318,6 @@ private fun MainTabsPager(
 }
 
 @Composable
-private fun AppTopBar(
-    @StringRes titleRes: Int,
-    /** Null on the tabs, which lead back nowhere. */
-    onBack: (() -> Unit)?,
-    currentThemeMode: ThemeMode,
-    currentLanguage: AppLanguage,
-    onSettingsOpen: () -> Unit,
-    onSeedDemoData: () -> Unit,
-    onExport: (ExportFormat) -> Unit,
-    onOpenQuickSetting: (QuickSetting) -> Unit,
-) {
-    var menuExpanded by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(start = if (onBack == null) 20.dp else 4.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack) {
-                LucideIcon(
-                    resId = R.drawable.lucide_arrow_left,
-                    contentDescription = T(R.string.action_back),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-        AppText(
-            text = T(titleRes),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
-        )
-        Box {
-            IconButton(
-                onClick = { menuExpanded = true },
-            ) {
-                LucideIcon(
-                    resId = R.drawable.lucide_more_vertical,
-                    contentDescription = T(R.string.menu_more),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-                modifier = Modifier.widthIn(min = 240.dp),
-            ) {
-                Localized(context) {
-                    AppMenuItem(
-                        label = T(R.string.settings_title),
-                        onClick = {
-                            menuExpanded = false
-                            onSettingsOpen()
-                        },
-                    )
-                    HorizontalDivider()
-                    MenuSectionHeader(text = T(R.string.settings_quick_settings_label))
-                    AppMenuValueItem(
-                        label = T(R.string.settings_language_title),
-                        value = T(languageNameRes(currentLanguage)),
-                        onClick = {
-                            menuExpanded = false
-                            onOpenQuickSetting(QuickSetting.LANGUAGE)
-                        },
-                    )
-                    AppMenuValueItem(
-                        label = T(R.string.settings_theme_title),
-                        value = T(themeLabel(currentThemeMode)),
-                        onClick = {
-                            menuExpanded = false
-                            onOpenQuickSetting(QuickSetting.THEME)
-                        },
-                    )
-                    HorizontalDivider()
-                    AppMenuItem(
-                        label = T(R.string.menu_export_csv),
-                        onClick = {
-                            menuExpanded = false
-                            onExport(ExportFormat.CSV)
-                        },
-                    )
-                    AppMenuItem(
-                        label = T(R.string.menu_export_json),
-                        onClick = {
-                            menuExpanded = false
-                            onExport(ExportFormat.JSON)
-                        },
-                    )
-                    if (BuildConfig.DEBUG) {
-                        HorizontalDivider()
-                        AppMenuItem(
-                            label = T(R.string.health_debug_seed_action),
-                            onClick = {
-                                menuExpanded = false
-                                onSeedDemoData()
-                            },
-                        )
-                        GaugeLogMenuItems(onDismiss = { menuExpanded = false })
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun AppBottomBar(
     currentTab: BatteryTab,
     onNavigate: (BatteryTab) -> Unit,
@@ -457,180 +356,5 @@ private fun AppBottomBar(
                 ),
             )
         }
-    }
-}
-
-@Composable
-private fun MenuSectionHeader(text: String) {
-    AppText(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-}
-
-@Composable
-internal fun AppMenuItem(
-    label: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    DropdownMenuItem(
-        text = { AppText(text = label) },
-        onClick = onClick,
-        enabled = enabled,
-    )
-}
-
-@Composable
-internal fun AppMenuValueItem(
-    label: String,
-    value: String,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AppText(text = label)
-                AppText(
-                    text = value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 16.dp),
-                )
-            }
-        },
-        onClick = onClick,
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> QuickSettingSheet(
-    title: String,
-    options: List<T>,
-    optionLabel: @Composable (T) -> String,
-    isSelected: (T) -> Boolean,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Localized(context) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 24.dp),
-            ) {
-                AppText(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                AppText(
-                    text = T(R.string.settings_quick_picker_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                )
-                options.forEach { option ->
-                    QuickSettingOptionRow(
-                        label = optionLabel(option),
-                        selected = isSelected(option),
-                        onClick = { onSelect(option) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Asks before the demo year takes the place of the recorded charges. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DemoYearSheet(chargeCount: Int, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Localized(context) {
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-                CardTitle(T(R.string.demo_year_question))
-                StatusLine(
-                    text = pluralStringResource(R.plurals.demo_year_deletes, chargeCount, chargeCount),
-                    tone = StatusTone.CAUTION,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppButton(
-                        label = T(R.string.action_cancel),
-                        iconRes = R.drawable.lucide_x,
-                        description = T(R.string.action_keep_charges),
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    )
-                    AppButton(
-                        label = T(R.string.action_delete),
-                        iconRes = R.drawable.lucide_trash_2,
-                        description = T(R.string.action_delete_charges),
-                        onClick = onDelete,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        destroys = true,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickSettingOptionRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppText(
-            text = label,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        )
-        if (selected) {
-            LucideIcon(
-                resId = R.drawable.lucide_check,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-    }
-}
-
-private fun languageNameRes(language: AppLanguage): Int {
-    return when (language) {
-        AppLanguage.ENGLISH -> R.string.language_name_en
-        AppLanguage.PORTUGUESE -> R.string.language_name_pt
-        AppLanguage.GERMAN -> R.string.language_name_de
-        AppLanguage.FRENCH -> R.string.language_name_fr
-    }
-}
-
-@StringRes
-internal fun themeLabel(mode: ThemeMode): Int {
-    return when (mode) {
-        ThemeMode.SYSTEM -> R.string.settings_theme_system
-        ThemeMode.LIGHT -> R.string.settings_theme_light
-        ThemeMode.DARK -> R.string.settings_theme_dark
     }
 }

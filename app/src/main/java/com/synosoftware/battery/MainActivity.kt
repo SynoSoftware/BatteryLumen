@@ -21,7 +21,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val loadedState by viewModel.uiState.collectAsStateWithLifecycle()
+            val state = loadedState ?: return@setContent
             val systemDark = isSystemInDarkTheme()
             val darkTheme = when (state.preferences.themeMode) {
                 ThemeMode.SYSTEM -> systemDark
@@ -30,7 +31,7 @@ class MainActivity : ComponentActivity() {
             }
 
             BatteryTheme(darkTheme = darkTheme) {
-                BatteryAppRoot(viewModel)
+                BatteryAppRoot(viewModel, state)
             }
         }
     }

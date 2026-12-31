@@ -45,11 +45,8 @@ data class UserPreferences(
     val recordsInBackground: Boolean = true,
     /** Off until the person turns it on: a warning nobody asked for is noise. */
     val warnsAboutHeat: Boolean = false,
-    /**
-     * True once the person closed the first-start note about recording. It is also true before
-     * the stored settings are read, so the note never shows for a moment and goes again.
-     */
-    val recordingNoteRead: Boolean = true,
+    /** True once the person closed the first-start note about recording. */
+    val recordingNoteRead: Boolean = false,
 )
 
 class SettingsRepository(
@@ -131,7 +128,7 @@ class SettingsRepository(
             language = this[languageKey].toEnumOr(defaults.language),
             recordsInBackground = this[recordsInBackgroundKey] ?: defaults.recordsInBackground,
             warnsAboutHeat = this[warnsAboutHeatKey] ?: defaults.warnsAboutHeat,
-            recordingNoteRead = this[recordingNoteReadKey] ?: false,
+            recordingNoteRead = this[recordingNoteReadKey] ?: defaults.recordingNoteRead,
         )
     }
 }

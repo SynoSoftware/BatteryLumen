@@ -1,6 +1,9 @@
 package com.synosoftware.battery
 
 import android.content.Context
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
 import com.synosoftware.battery.data.ChargeRecorder
 import com.synosoftware.battery.data.battery.BatteryMonitor
@@ -11,8 +14,7 @@ import com.synosoftware.battery.data.preferences.SettingsRepository
 import com.synosoftware.battery.data.session.BatteryDatabase
 import com.synosoftware.battery.data.session.MIGRATIONS
 import com.synosoftware.battery.data.session.ChargeSessionRepository
-import com.synosoftware.battery.domain.BatteryDecisionEngine
-import com.synosoftware.battery.ui.BatteryViewModelFactory
+import com.synosoftware.battery.ui.BatteryViewModel
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -25,10 +27,6 @@ class AppContainer(context: Context) {
         )
             .addMigrations(*MIGRATIONS)
             .build()
-    }
-
-    val decisionEngine: BatteryDecisionEngine by lazy {
-        BatteryDecisionEngine()
     }
 
     val batteryMonitor: BatteryMonitor by lazy {
@@ -54,15 +52,18 @@ class AppContainer(context: Context) {
         ChargeRecorder(chargeSessionRepository, notificationManager)
     }
 
-    val batteryViewModelFactory: BatteryViewModelFactory by lazy {
-        BatteryViewModelFactory(
-            batteryMonitor = batteryMonitor,
-            sessionRepository = chargeSessionRepository,
-            settingsRepository = settingsRepository,
-            decisionEngine = decisionEngine,
-            recorder = recorder,
-            exporter = DataExporter(appContext, chargeSessionRepository),
-            readAccess = appContext::appAccess,
-        )
+    val batteryViewModelFactory: ViewModelProvider.Factory by lazy {
+        viewModelFactory {
+            initializer {
+                BatteryViewModel(
+                    batteryMonitor = batteryMonitor,
+                    sessionRepository = chargeSessionRepository,
+                    settingsRepository = settingsRepository,
+                    recorder = recorder,
+                    exporter = DataExporter(appContext, chargeSessionRepository),
+                    readAccess = appContext::appAccess,
+                )
+            }
+        }
     }
 }

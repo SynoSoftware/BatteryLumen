@@ -29,6 +29,7 @@ import com.synosoftware.battery.domain.PLAUSIBLE_CAPACITY_MAH
 import com.synosoftware.battery.i18n.T
 import com.synosoftware.battery.i18n.asString
 import com.synosoftware.battery.i18n.batteryUseText
+import com.synosoftware.battery.i18n.themeText
 import com.synosoftware.battery.ui.components.AllowAlarmButton
 import com.synosoftware.battery.ui.components.AppButton
 import com.synosoftware.battery.ui.components.AppCard
@@ -42,7 +43,6 @@ import com.synosoftware.battery.ui.components.WarningScale
 import com.synosoftware.battery.ui.components.openAlarmSound
 import com.synosoftware.battery.ui.model.BatteryUiState
 import com.synosoftware.battery.ui.model.SettingsCard
-import com.synosoftware.battery.ui.themeLabel
 
 /** [openAt] is the card the list starts at, for a caller that sends the person to one setting. */
 @Composable
@@ -111,7 +111,7 @@ fun SettingsScreen(
                     ChoiceRow(
                         choices = ThemeMode.entries,
                         selected = preferences.themeMode,
-                        labelForChoice = { mode -> T(themeLabel(mode)) },
+                        labelForChoice = { mode -> themeText(mode).asString() },
                         onSelected = onThemeModeSelected,
                     )
                 }
