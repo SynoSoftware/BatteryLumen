@@ -23,7 +23,7 @@
 
 **Built,** as two items of the More menu.
 
-**Rules.** As `docs/backlog/export.md`. A CSV of sessions with fixed column names, and a JSON with schema version, model version, settings, sessions and readings. The person picks the place in the system's file dialog. Every estimated value carries its evidence label.
+**Rules.** As `docs/data-schema.md`. A CSV of sessions with fixed column names, and a JSON with schema version, model version, settings, sessions and readings. The person picks the place in the system's file dialog. Every estimated value carries its evidence label.
 
 **Done when** a test reads an exported JSON back and finds every session and setting equal.
 

@@ -73,7 +73,7 @@ On 2026-12-26 the owner said to build all stages without stopping. D1, D2, D3, D
 |---|---|---|---|
 | D1 | Background recording on by default. `docs/known-limitations.md` says opt-in | On, with one line on first start and one switch | Stage 1 |
 | D2 | Bring WorkManager back | Yes. The "device is charging" job condition has no other API | Stage 1 |
-| D3 | Sessions needed before health from sessions is shown: 3 or 5 | 3. The day-one figure of stage 1 covers the first days | Stage 1 |
+| D3 | Sessions needed before health from sessions is shown: 3 or 5 | 3 for the range and the verdict. The figure alone comes from the first useful session on, as the owner decided on 2026-12-31, and the day-one figure of stage 1 covers the time before it | Stage 1 |
 | D4 | Ways to keep recording alive for a person who rarely opens the app: a switch to "unrestricted" battery use, a home-screen widget, or both | The switch in stage 1. The widget only when the stage 1 gate shows lost charges | Stage 1 |
 | D5 | "High stress" at 90% while charging, as `battery algorithm.md` says, or "normal" until time at that level passes | Time-based. Aging at high charge depends on hours, and every full charge passes 90% | Stage 1 |
 | D6 | The word "Confidence" on the stress card. It counts which inputs exist; it reads as "the risk is certain" | Rename to "Data available" | Stage 1 |
@@ -90,7 +90,5 @@ On 2026-12-26 the owner said to build all stages without stopping. D1, D2, D3, D
 
 ## Where the documents disagree
 
-- **Sessions needed.** `battery algorithm.md` and the code say 3. `ui-ux specs.md` and `docs/backlog` say 5. D3 settles it.
 - **Background work.** `battery srs.md` says the MVP "must not depend on always-on background monitoring". The job of stage 1 is one short run every few minutes while charging. Without it the MVP items for data collection, alarm, capacity and health do not work in real use.
-- **`docs/backlog/README.md`** lists the health estimate, the confidence rules, the capacity trend and the daily summary as "not shipped". They are shipped.
 - **Level stress.** `battery algorithm.md` gives "high stress" at 90% while charging with no time condition. D5 settles it.

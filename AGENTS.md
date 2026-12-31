@@ -109,10 +109,10 @@ add one of these, because the failure otherwise costs a whole check.
 
 - **Texts** are string resources, read as `docs/i18n-policy.md` says. Change
   `values`, `values-de`, `values-fr` and `values-pt` under `app/src/main/res/`
-  together: no check notices a missing translation, and the person then reads
-  English. Outside Compose, use `Context.T`. A count that changes the wording is
-  a `<plurals>`. A value or a limit goes in as a numbered placeholder (`%1$s`)
-  filled from its constant, so the text follows the rule.
+  together, because the task fails when one of them lacks a text. Outside Compose,
+  use `Context.T`. A count that changes the wording is a `<plurals>`. A value or a
+  limit goes in as a numbered placeholder (`%1$s`) filled from its constant, so
+  the text follows the rule.
 - **Colours** come from the Material theme and `ui/theme/`, where each has a light
   and a dark value. A temperature takes its colour from `ui/theme/Heat.kt`.
   Colour never tells a state alone: a word, a figure or an icon says it too.

@@ -55,7 +55,10 @@ function Get-RectPathData {
         [double]$Ry = 0
     )
 
-    if ($Rx -le 0 -and $Ry -le 0) {
+    # In SVG a missing radius takes the value of the other one.
+    if ($Rx -le 0) { $Rx = $Ry }
+    if ($Ry -le 0) { $Ry = $Rx }
+    if ($Rx -le 0) {
         return "M {0} {1} H {2} V {3} H {0} Z" -f (Format-Number $X), (Format-Number $Y), (Format-Number ($X + $Width)), (Format-Number ($Y + $Height))
     }
 

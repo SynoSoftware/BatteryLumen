@@ -16,7 +16,7 @@ Build the packages in this order. The first two correct today's rules, and the r
 
 1. A reading carries two facts: plugged in (Android reports a power source), and the charging state (charging, paused, full, on battery).
 2. A session lasts while the phone is plugged in. A paused charge stays in its session.
-3. The heat and level rules of `BatteryDecisionEngine` apply while plugged in. The time to target applies only while charging.
+3. The heat and level rules of `batteryDecision` apply while plugged in. The time to target applies only while charging.
 4. A paused charge shows "On the charger, charging paused" with the reason when the phone gives one.
 
 **Done when** a unit test feeds charging, paused, charging readings and gets one session, and the paused reading at 44 °C still gives its heat stress.
@@ -31,7 +31,7 @@ Build the packages in this order. The first two correct today's rules, and the r
 
 1. A gap adds to a time counter when the readings at both its ends meet the counter's condition.
 2. Each session stores its longest gap between two readings. A session is **monitored** when that gap is within the broadcast spacing that the stage 0 gate fixed, and **sampled** otherwise.
-3. `buildChargeRateBuckets` and `chargeRateAt` use monitored sessions. A sampled session gives the time estimate its overall rate only.
+3. `buildChargeRates` and `chargeRateIn` use monitored sessions. A sampled session gives the time estimate its overall rate only.
 4. The times of a sampled session are shown with "about".
 
 **Data.** One new column for the longest gap, database version 6, with a migration that adds it as 0. Sessions recorded before count as monitored.
@@ -121,7 +121,7 @@ Build the packages in this order. The first two correct today's rules, and the r
 - **D5:** the level alone gives "normal" at most. 60 minutes at 90 percent or more give "high stress", counted by the two-readings rule of package 2.
 - **D6:** the stress card's "Confidence" becomes "Data available".
 
-**Done when** the unit tests of `BatteryDecisionEngineTest` state the new rule, and `docs/model-documentation.md` matches it.
+**Done when** the unit tests of `BatteryDecisionTest` state the new rule, and `docs/model-documentation.md` matches it.
 
 ## Gate
 

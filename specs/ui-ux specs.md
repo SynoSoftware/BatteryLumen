@@ -229,7 +229,6 @@ Reason:
 
 Allowed states:
 
-* Excellent
 * Good
 * Normal
 * High stress
@@ -294,89 +293,7 @@ The same layout. The state is about the battery now, the reason is "Not charging
 
 ## 8. Best Advice Rules
 
-The app should always show the most useful advice based on the current condition.
-
-### Cool and moderate charge
-
-```text
-Battery stress: Good
-Why: Temperature and charge level are in a normal range.
-Action: Continue charging.
-```
-
-### Warm while charging
-
-```text
-Battery stress: High stress
-Why: Battery is warm while charging.
-Action: Let the phone cool or avoid heavy use while charging.
-```
-
-### Hot while charging
-
-```text
-Battery stress: Severe stress
-Why: Battery is 45°C while charging.
-Action: Unplug now if you do not need more charge.
-```
-
-### Above 85%
-
-```text
-Battery stress: Normal / High stress
-Why: Battery is near full. Staying near full adds aging stress over time.
-Action: Unplug if you do not need 100%.
-```
-
-### At 100%
-
-```text
-Battery stress: High stress
-Why: Battery is full. Staying full for long periods increases aging stress.
-Action: Unplug when convenient.
-```
-
-### Charging to 100%
-
-```text
-Charging to 100% is fine when needed. Avoid staying full for long periods.
-```
-
-### Fast charging
-
-```text
-Fast charging is not automatically bad. Watch temperature.
-```
-
-Why:
-
-```text
-Charging speed matters mostly when it causes heat or combines with high charge level.
-```
-
-### Low battery
-
-```text
-Use normally. Recharge when convenient.
-```
-
-Why:
-
-```text
-Occasional low battery is not catastrophic. Avoid heat and heavy load when very low.
-```
-
-### Short charge session
-
-```text
-Recorded, but ignored for health estimate.
-```
-
-Why:
-
-```text
-Small charge changes are too noisy for reliable capacity estimation.
-```
+The app shows the most useful advice for the present condition. `docs/model-documentation.md` holds the rules for the stress, its reason and the action.
 
 ---
 
@@ -478,29 +395,19 @@ The Health screen must not update from weak data.
 
 ### 10.1 Not Enough Data State
 
-Before enough useful sessions exist, show:
+Below 3 useful sessions, show the capacity and what it is based on, and say when the range comes:
 
 ```text
-Not enough useful sessions yet
-
-We need several larger, uninterrupted charges before estimating battery health.
-
-Useful sessions: 2 / 3
-Recommended: charges with over 30% gain
+Based on    2 charges
+Range       After 3 charges
 ```
 
-Actions:
-
-```text
-View Charges
-How estimates work
-```
+Before the first useful session the capacity is the reading now, at a level of 50 percent or more.
 
 Rules:
 
-* Do not show fake battery health before enough evidence exists.
+* Do not show a verdict before the range exists.
 * Do not show a trend line before enough useful points exist.
-* Explain what kind of sessions improve confidence.
 
 ---
 
@@ -619,7 +526,7 @@ The approved drawing is `sketches/stage-2-3-screens.html`.
 
 * The picture of the last 14 days: one bar for each day, as high as its hottest moment. A touch names the day and goes to it.
 * The filters "Hot" and "Used for health", and a button that goes to a month. They stay in view, and a filter keeps the place in the list.
-* Every charge, newest first, grouped by day. A row shows the levels, the times and the charger. At its right stands only what was hard on the battery: 40 °C or more, or two hours over 90 percent. From 35 °C on it gives the temperature, so colour never tells heat alone.
+* Every charge, newest first, grouped by day. A row shows the levels, the times and the charger. At its right stands only what was hard on the battery: 40 °C or more, or two hours at 90 percent or more. From 35 °C on it gives the temperature, so colour never tells heat alone.
 * "1 charge missed" where the level rose without a reading. It opens the recording settings.
 
 ### 11.2 The page of one charge
@@ -774,13 +681,7 @@ Plug in your phone and open the app during charging to start building evidence.
 
 ### Not Enough Useful Sessions
 
-```text
-Not enough useful sessions yet
-
-Health estimates need larger, stable charge sessions.
-
-Useful sessions: 2 / 3
-```
+Section 10.1 says what Health shows.
 
 ### Missing Device Readings
 
