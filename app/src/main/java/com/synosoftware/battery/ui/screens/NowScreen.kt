@@ -22,9 +22,9 @@ import com.synosoftware.battery.data.preferences.TARGET_STEP_PERCENT
 import com.synosoftware.battery.data.preferences.TemperatureUnit
 import com.synosoftware.battery.domain.BatteryHealth
 import com.synosoftware.battery.domain.FULL_PERCENT
-import com.synosoftware.battery.domain.SessionStatus
 import com.synosoftware.battery.domain.StressLevel
 import com.synosoftware.battery.domain.chargeCourse
+import com.synosoftware.battery.domain.isActive
 import com.synosoftware.battery.domain.plausibleTemperatureC
 import com.synosoftware.battery.domain.summarize
 import com.synosoftware.battery.i18n.T
@@ -299,7 +299,7 @@ private fun LatestChargeCard(
     onOpen: (sessionId: Long) -> Unit,
 ) {
     val session = charge.session
-    val isRunning = session.status == SessionStatus.ACTIVE
+    val isRunning = session.isActive
     val course = remember(session, state.latestReadings) { chargeCourse(session, state.latestReadings) }
     val startTime = times.time(session.startedAtMs)
     AppCard(onClick = { onOpen(session.id) }, spacing = 8.dp) {

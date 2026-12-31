@@ -115,6 +115,9 @@ data class AlarmResult(
     val rang: Boolean,
 )
 
+val ChargeSessionMetrics.isActive: Boolean
+    get() = status == SessionStatus.ACTIVE
+
 /**
  * True when the readings came close enough together to time what happened between them. A
  * session that is not monitored was sampled: its times are approximate.

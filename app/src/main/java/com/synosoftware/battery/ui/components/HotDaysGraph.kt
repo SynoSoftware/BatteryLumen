@@ -22,12 +22,6 @@ import com.synosoftware.battery.i18n.degreesText
 import com.synosoftware.battery.i18n.peakText
 import com.synosoftware.battery.ui.theme.heat
 
-const val GRAPH_BOTTOM_C = 20f
-const val GRAPH_TOP_C = 48f
-
-/** Where a temperature stands between the bottom of a graph, 0, and its top, 1. */
-fun partOfHeat(celsius: Float): Float = ((celsius - GRAPH_BOTTOM_C) / (GRAPH_TOP_C - GRAPH_BOTTOM_C)).coerceIn(0f, 1f)
-
 /** One bar of [HotDaysGraph]. */
 class DayBar(
     /** The first letter of the weekday. */

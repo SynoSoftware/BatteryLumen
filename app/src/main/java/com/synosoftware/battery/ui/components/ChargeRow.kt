@@ -25,8 +25,8 @@ import com.synosoftware.battery.domain.ChargeSessionMetrics
 import com.synosoftware.battery.domain.ChargingIssue
 import com.synosoftware.battery.domain.ChargingState
 import com.synosoftware.battery.domain.ChargingSummary
-import com.synosoftware.battery.domain.SessionStatus
 import com.synosoftware.battery.domain.WARM_C
+import com.synosoftware.battery.domain.isActive
 import com.synosoftware.battery.domain.summarize
 import com.synosoftware.battery.i18n.T
 import com.synosoftware.battery.i18n.asString
@@ -35,9 +35,6 @@ import com.synosoftware.battery.i18n.chargingSummaryText
 import com.synosoftware.battery.i18n.temperatureText
 import com.synosoftware.battery.ui.theme.caution
 import com.synosoftware.battery.ui.theme.heat
-
-private val ChargeSessionMetrics.isActive: Boolean
-    get() = status == SessionStatus.ACTIVE
 
 /** An icon and a word. Only the icon carries the colour. */
 @Composable

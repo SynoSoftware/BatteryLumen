@@ -23,32 +23,11 @@ val FigureFont = FontFamily(
 )
 
 val AppTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = Sans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 52.sp,
-        lineHeight = 60.sp,
-        letterSpacing = (-1.0).sp,
-    ),
-    displayMedium = TextStyle(
-        fontFamily = Sans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 44.sp,
-        lineHeight = 52.sp,
-        letterSpacing = (-0.75).sp,
-    ),
     displaySmall = TextStyle(
         fontFamily = FigureFont,
         fontWeight = FontWeight.SemiBold,
         fontSize = 34.sp,
         lineHeight = 44.sp,
-        letterSpacing = (-0.5).sp,
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = Sans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
         letterSpacing = (-0.5).sp,
     ),
     headlineMedium = TextStyle(

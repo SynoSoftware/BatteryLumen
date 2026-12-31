@@ -96,6 +96,12 @@ fun linePath(points: List<Offset>): Path = Path().apply {
 
 fun DrawScope.roundStroke(width: Float) = Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
+const val GRAPH_BOTTOM_C = 20f
+const val GRAPH_TOP_C = 48f
+
+/** Where a temperature stands between the bottom of a graph, 0, and its top, 1. */
+fun partOfHeat(celsius: Float): Float = ((celsius - GRAPH_BOTTOM_C) / (GRAPH_TOP_C - GRAPH_BOTTOM_C)).coerceIn(0f, 1f)
+
 /** Where [timeMs] lies between the first and the last moment, from 0 to 1. */
 fun partOfTime(timeMs: Long, fromMs: Long, toMs: Long): Float {
     return ((timeMs - fromMs).toFloat() / (toMs - fromMs).coerceAtLeast(1L)).coerceIn(0f, 1f)

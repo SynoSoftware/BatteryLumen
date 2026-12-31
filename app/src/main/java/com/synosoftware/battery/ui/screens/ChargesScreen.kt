@@ -22,9 +22,8 @@ import com.synosoftware.battery.data.preferences.TemperatureUnit
 import com.synosoftware.battery.domain.ChargingState
 import com.synosoftware.battery.domain.HOT_C
 import com.synosoftware.battery.domain.SessionAssessment
-import com.synosoftware.battery.domain.SessionStatus
+import com.synosoftware.battery.domain.isActive
 import com.synosoftware.battery.domain.plausibleTemperatureC
-import com.synosoftware.battery.i18n.Localized
 import com.synosoftware.battery.i18n.T
 import com.synosoftware.battery.i18n.TimeTexts
 import com.synosoftware.battery.i18n.appLocale
@@ -32,8 +31,10 @@ import com.synosoftware.battery.i18n.asString
 import com.synosoftware.battery.i18n.rememberTimeTexts
 import com.synosoftware.battery.i18n.temperatureText
 import com.synosoftware.battery.ui.components.AppCard
+import com.synosoftware.battery.ui.components.AppSheet
 import com.synosoftware.battery.ui.components.CardTitle
 import com.synosoftware.battery.ui.components.ChargeRow
+import com.synosoftware.battery.ui.components.CheckChip
 import com.synosoftware.battery.ui.components.DayBar
 import com.synosoftware.battery.ui.components.HotDaysGraph
 import com.synosoftware.battery.ui.components.LucideIcon
@@ -259,23 +260,13 @@ private fun Filters(
     ) {
         ChargeFilter.entries.forEach { choice ->
             val isOn = choice == filter
-            FilterChip(
+            CheckChip(
+                text = when (choice) {
+                    ChargeFilter.HOT -> T(R.string.filter_hot)
+                    ChargeFilter.USED_FOR_HEALTH -> T(R.string.filter_used)
+                },
                 selected = isOn,
                 onClick = { onFilter(choice.takeUnless { isOn }) },
-                label = {
-                    AppText(
-                        text = when (choice) {
-                            ChargeFilter.HOT -> T(R.string.filter_hot)
-                            ChargeFilter.USED_FOR_HEALTH -> T(R.string.filter_used)
-                        },
-                        maxLines = 1,
-                    )
-                },
-                leadingIcon = if (isOn) {
-                    { LucideIcon(R.drawable.lucide_check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }
-                } else {
-                    null
-                },
             )
         }
         Spacer(Modifier.weight(1f))
@@ -313,7 +304,7 @@ private fun DayCharges(
                     if (index > 0) RowDivider()
                     ChargeRow(
                         session = session,
-                        time = if (session.status == SessionStatus.ACTIVE) {
+                        time = if (session.isActive) {
                             T(R.string.charge_since, times.time(session.startedAtMs))
                         } else {
                             times.range(session.startedAtMs, session.lastSeenAtMs)
@@ -350,33 +341,30 @@ private fun MissedRow(count: Int, onClick: () -> Unit) {
 }
 
 /** The months with charges, newest first, for a list that is years long. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MonthSheet(days: List<ChargeDay>, onPicked: (YearMonth) -> Unit, onDismiss: () -> Unit) {
-    val context = LocalContext.current
+    val locale = LocalContext.current.appLocale
     val years = remember(days) {
         days.groupBy({ YearMonth.from(it.date) }, { it.charges.size })
             .map { (month, counts) -> month to counts.sum() }
             .groupBy { (month, _) -> month.year }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Localized(context) {
-            LazyColumn(contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-                item { CardTitle(T(R.string.month_title), Modifier.padding(bottom = 8.dp)) }
-                years.forEach { (year, months) ->
-                    item { QuietLine(year.toString()) }
-                    items(months) { (month, count) ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onPicked(month) }.heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AppText(
-                                text = month.month.getDisplayName(TextStyle.FULL_STANDALONE, context.appLocale)
-                                    .replaceFirstChar { it.titlecase(context.appLocale) },
-                                modifier = Modifier.weight(1f),
-                            )
-                            QuietLine(pluralStringResource(R.plurals.charge_count, count, count))
-                        }
+    AppSheet(onDismiss) {
+        LazyColumn(contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+            item { CardTitle(T(R.string.month_title), Modifier.padding(bottom = 8.dp)) }
+            years.forEach { (year, months) ->
+                item { QuietLine(year.toString()) }
+                items(months) { (month, count) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPicked(month) }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppText(
+                            text = month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+                                .replaceFirstChar { it.titlecase(locale) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        QuietLine(pluralStringResource(R.plurals.charge_count, count, count))
                     }
                 }
             }

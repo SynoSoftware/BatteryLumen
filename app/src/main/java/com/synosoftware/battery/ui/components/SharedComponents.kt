@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text as AppText
@@ -31,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.synosoftware.battery.R
 import com.synosoftware.battery.domain.EvidenceGrade
+import com.synosoftware.battery.i18n.Localized
 import com.synosoftware.battery.i18n.asString
 import com.synosoftware.battery.i18n.evidenceText
 import com.synosoftware.battery.ui.theme.caution
@@ -179,7 +183,7 @@ fun AppButton(
     }
 }
 
-/** One choice out of a few. The check marks the selected one, so the colour does not say it alone. */
+/** One choice out of a few. */
 @Composable
 fun <Choice> ChoiceRow(
     choices: List<Choice>,
@@ -189,24 +193,38 @@ fun <Choice> ChoiceRow(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         choices.forEach { choice ->
-            FilterChip(
-                selected = choice == selected,
-                onClick = { onSelected(choice) },
-                label = { AppText(text = labelForChoice(choice), maxLines = 1) },
-                leadingIcon = if (choice == selected) {
-                    {
-                        LucideIcon(
-                            resId = R.drawable.lucide_check,
-                            contentDescription = null,
-                            modifier = Modifier.size(FilterChipDefaults.IconSize),
-                        )
-                    }
-                } else {
-                    null
-                },
-            )
+            CheckChip(text = labelForChoice(choice), selected = choice == selected, onClick = { onSelected(choice) })
         }
     }
+}
+
+/** A chip whose check marks it as selected, so the colour does not say it alone. */
+@Composable
+fun CheckChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { AppText(text = text, maxLines = 1) },
+        leadingIcon = if (selected) {
+            {
+                LucideIcon(
+                    resId = R.drawable.lucide_check,
+                    contentDescription = null,
+                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                )
+            }
+        } else {
+            null
+        },
+    )
+}
+
+/** A sheet from the bottom, in the language of the page that opens it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = onDismiss) { Localized(context, content) }
 }
 
 /** The name of a card or of a graph. */

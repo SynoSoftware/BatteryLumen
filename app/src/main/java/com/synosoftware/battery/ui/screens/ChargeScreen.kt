@@ -15,8 +15,9 @@ import com.synosoftware.battery.domain.ChargeReading
 import com.synosoftware.battery.domain.ChargeSessionMetrics
 import com.synosoftware.battery.domain.HOT_C
 import com.synosoftware.battery.domain.SessionAssessment
-import com.synosoftware.battery.domain.SessionStatus
 import com.synosoftware.battery.domain.chargeCourse
+import com.synosoftware.battery.domain.durationMs
+import com.synosoftware.battery.domain.isActive
 import com.synosoftware.battery.domain.isMonitored
 import com.synosoftware.battery.domain.summarize
 import com.synosoftware.battery.i18n.T
@@ -54,7 +55,6 @@ fun ChargeScreen(
     val session = charge.session
     val times = rememberTimeTexts(today)
     val day = times.day(times.date(session.lastSeenAtMs))
-    val isRunning = session.status == SessionStatus.ACTIVE
 
     Column(
         Modifier
@@ -69,13 +69,13 @@ fun ChargeScreen(
                 style = MaterialTheme.typography.displaySmall,
             )
             ActionLine(
-                if (isRunning) {
+                if (session.isActive) {
                     T(R.string.charge_day_since, day, times.time(session.startedAtMs))
                 } else {
                     "$day ${times.range(session.startedAtMs, session.lastSeenAtMs)}"
                 },
             )
-            val duration = durationText((session.lastSeenAtMs - session.startedAtMs) / 1000)
+            val duration = durationText(session.durationMs / 1000)
             QuietLine(T(R.string.charge_duration_on, duration.asString(), chargerText(session.chargingSource).asString()))
             Spacer(Modifier.height(8.dp))
             ChargingSummaryLine(summarize(listOf(session)), unit)
