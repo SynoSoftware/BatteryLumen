@@ -105,7 +105,7 @@ class BatteryScreensTest {
                         trend = CapacityTrend.Stable(days = 90, sessionCount = 12),
                         usefulSessionCount = 5,
                         missedChargeCount = 2,
-                        verdict = HealthVerdict.HOLDS_CHARGE,
+                        finding = HealthVerdict.HOLDS_CHARGE,
                     ),
                     healthTrend = listOf(3390.0, 3360.0, 3358.0).mapIndexed { index, capacityMah ->
                         CapacityPoint(

@@ -76,7 +76,7 @@
     <string name="decision_reason_cold_fast_charge">Schnellladen bei Kälte</string>
     <string name="decision_reason_fast_charge_heat">Schnellladen erzeugt Hitze</string>
     <string name="decision_reason_fast_charge_near_full">Schnellladen nahe der vollen Ladung</string>
-    <string name="decision_reason_hot_above_85_long">Heiß und über 85%% für %1$s</string>
+    <string name="decision_reason_hot_above_85_long">Heiß bei 85%% oder mehr für %1$s</string>
     <string name="decision_reason_near_full">Fast voll während des Ladens</string>
     <string name="decision_reason_not_charging">Lädt nicht</string>
     <string name="decision_reason_temperature_unavailable">Das Telefon meldet keine Temperatur</string>
@@ -87,7 +87,7 @@
     <string name="decision_reason_hot">Heiß, %1$s</string>
     <string name="decision_reason_hot_earlier">War bei diesem Laden schon heiß</string>
     <string name="decision_reason_hot_on_battery">Heiß, lädt nicht</string>
-    <string name="decision_reason_near_full_long">Über 90%% für %1$s</string>
+    <string name="decision_reason_near_full_long">90%% oder mehr für %1$s</string>
     <string name="decision_reason_paused">Laden vom Telefon pausiert</string>
     <string name="decision_reason_too_hot">Zu heiß, %1$s</string>
     <string name="decision_reason_warm">Warm, %1$s</string>
@@ -247,7 +247,7 @@
     <string name="signal_implausible">Nicht plausibel</string>
     <string name="signal_loss_android_health">Nur System-Apps können ihn lesen</string>
     <string name="signal_loss_charge_counter">Keine Kapazitätsangabe auf diesem Telefon</string>
-    <string name="signal_loss_current">Zeit bis zum Ziel nutzt nur den Stand</string>
+    <string name="signal_loss_current">Kein Rat zum Schnellladen</string>
     <string name="signal_loss_cycle_count">Das Alter des Akkus bleibt unbekannt</string>
     <string name="signal_loss_temperature">Der Rat nutzt nur den Akkustand</string>
     <string name="signal_missing">Nicht gemeldet</string>
@@ -331,7 +331,7 @@
     <string name="charge_from_to">%1$s%% bis %2$s%%</string>
     <string name="charge_hottest">Höchstwert</string>
     <string name="charge_last">Letzter Ladevorgang</string>
-    <string name="charge_near_full">Über 90%%</string>
+    <string name="charge_near_full">Ab 90%%</string>
     <string name="charge_readings">Messwerte</string>
     <string name="charge_readings_apart">%1$s, höchstens %2$s Abstand</string>
     <string name="charge_readings_close">%1$s, im Sekundenabstand</string>

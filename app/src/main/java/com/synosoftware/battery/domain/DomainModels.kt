@@ -9,7 +9,6 @@ enum class EvidenceGrade {
 
 /** Ordered from least to most stress, so two levels compare with `<` and `maxOf`. */
 enum class StressLevel {
-    EXCELLENT,
     GOOD,
     NORMAL,
     HIGH_STRESS,

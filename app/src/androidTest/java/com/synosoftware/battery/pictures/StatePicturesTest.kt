@@ -28,7 +28,6 @@ import com.synosoftware.battery.data.preferences.TemperatureUnit
 import com.synosoftware.battery.data.preferences.UserPreferences
 import com.synosoftware.battery.domain.AlarmResult
 import com.synosoftware.battery.domain.BatteryCondition
-import com.synosoftware.battery.domain.BatteryDecisionEngine
 import com.synosoftware.battery.domain.BatteryHealth
 import com.synosoftware.battery.domain.BatterySnapshot
 import com.synosoftware.battery.domain.CapacityPoint
@@ -38,6 +37,7 @@ import com.synosoftware.battery.domain.ChargingSource
 import com.synosoftware.battery.domain.ChargingState
 import com.synosoftware.battery.domain.SessionStatus
 import com.synosoftware.battery.domain.assess
+import com.synosoftware.battery.domain.batteryDecision
 import com.synosoftware.battery.domain.batteryHealth
 import com.synosoftware.battery.domain.estimateCapacity
 import com.synosoftware.battery.i18n.Localized
@@ -298,9 +298,9 @@ class StatePicturesTest {
             ),
             "7-paused" to state(charge(34, 85, "07:10", 75, 36.4f, isRunning = true).with(rang), ChargingState.PAUSED, 29.4f),
             "8-alarm-off" to charging.copy(access = AppAccess(showsAlarm = false)),
-            "9-low-alarm-off" to charging.copy(
-                preferences = charging.preferences.copy(targetChargePercent = 50, recordsInBackground = false),
-            ),
+            "9-low-alarm-off" to state(running, ChargingState.CHARGING, 31.2f, alarmPercent = 50).let {
+                it.copy(preferences = it.preferences.copy(recordsInBackground = false))
+            },
             "a-severe" to state(charge(34, 78, "07:10", 62, 46f, isRunning = true), ChargingState.CHARGING, 46f),
             "b-hot-unplugged" to state(morning.with(rang), ChargingState.DISCHARGING, 42f, levelPercent = 71),
             "c-on-battery" to state(morning.with(rang), ChargingState.DISCHARGING, 28.4f, levelPercent = 71),
@@ -327,7 +327,7 @@ class StatePicturesTest {
         val finished = (if (isRunning) earlier else listOf(charge) + earlier).map { it.row }
         return copy(
             currentSnapshot = snapshot,
-            decision = BatteryDecisionEngine().analyze(snapshot, charge.session.takeIf { isRunning }, targetPercent = alarmPercent),
+            decision = batteryDecision(snapshot, charge.session.takeIf { isRunning }, targetPercent = alarmPercent),
             preferences = preferences.copy(targetChargePercent = alarmPercent),
             activeSession = charge.row.takeIf { isRunning },
             finishedDays = if (finished.isEmpty()) emptyList() else listOf(ChargeDay(TODAY, finished)),

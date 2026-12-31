@@ -76,7 +76,7 @@
     <string name="decision_reason_cold_fast_charge">Charge rapide à froid</string>
     <string name="decision_reason_fast_charge_heat">La charge rapide ajoute de la chaleur</string>
     <string name="decision_reason_fast_charge_near_full">Charge rapide près de la pleine charge</string>
-    <string name="decision_reason_hot_above_85_long">Chaud et plus de 85%% pendant %1$s</string>
+    <string name="decision_reason_hot_above_85_long">Chaud à 85%% ou plus pendant %1$s</string>
     <string name="decision_reason_near_full">Presque pleine pendant la charge</string>
     <string name="decision_reason_not_charging">Pas en charge</string>
     <string name="decision_reason_temperature_unavailable">Le téléphone ne donne pas la température</string>
@@ -87,7 +87,7 @@
     <string name="decision_reason_hot">Chaud, %1$s</string>
     <string name="decision_reason_hot_earlier">Chaud plus tôt pendant cette charge</string>
     <string name="decision_reason_hot_on_battery">Chaud, pas en charge</string>
-    <string name="decision_reason_near_full_long">Plus de 90%% pendant %1$s</string>
+    <string name="decision_reason_near_full_long">90%% ou plus pendant %1$s</string>
     <string name="decision_reason_paused">Charge mise en pause par le téléphone</string>
     <string name="decision_reason_too_hot">Trop chaud, %1$s</string>
     <string name="decision_reason_warm">Tiède, %1$s</string>
@@ -249,7 +249,7 @@
     <string name="signal_implausible">Non plausible</string>
     <string name="signal_loss_android_health">Seules les apps système peuvent le lire</string>
     <string name="signal_loss_charge_counter">Aucune valeur de capacité sur ce téléphone</string>
-    <string name="signal_loss_current">Le temps estimé n\'utilise que le niveau</string>
+    <string name="signal_loss_current">Aucun conseil sur la charge rapide</string>
     <string name="signal_loss_cycle_count">L\'âge de la batterie reste inconnu</string>
     <string name="signal_loss_temperature">Les conseils n\'utilisent que le niveau</string>
     <string name="signal_missing">Non indiqué</string>
@@ -333,7 +333,7 @@
     <string name="charge_from_to">%1$s%% à %2$s%%</string>
     <string name="charge_hottest">Maximum</string>
     <string name="charge_last">Dernière charge</string>
-    <string name="charge_near_full">Plus de 90%%</string>
+    <string name="charge_near_full">90%% ou plus</string>
     <string name="charge_readings">Mesures</string>
     <string name="charge_readings_apart">%1$s, %2$s d\'écart au plus</string>
     <string name="charge_readings_close">%1$s, à quelques secondes</string>

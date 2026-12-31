@@ -4,6 +4,7 @@ import com.synosoftware.battery.data.notification.ChargingNotificationManager
 import com.synosoftware.battery.data.preferences.UserPreferences
 import com.synosoftware.battery.data.session.ChargeSessionRepository
 import com.synosoftware.battery.domain.BatterySnapshot
+import com.synosoftware.battery.domain.plausibleTemperatureC
 
 /**
  * Takes in every battery reading, whether the open app or the background job took it: stores it,
@@ -17,7 +18,7 @@ class ChargeRecorder(
     suspend fun record(snapshot: BatterySnapshot, preferences: UserPreferences): Boolean {
         val news = sessions.recordSnapshot(snapshot, preferences.targetChargePercent)
         if (news.heatWarning != null && preferences.warnsAboutHeat) {
-            notifications.warnAboutHeat(news.heatWarning, snapshot.temperatureC, preferences)
+            notifications.warnAboutHeat(news.heatWarning, snapshot.plausibleTemperatureC, preferences)
         }
         if (news.alarmSessionId == null) return false
 

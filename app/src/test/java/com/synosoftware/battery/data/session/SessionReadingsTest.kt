@@ -168,6 +168,41 @@ class SessionReadingsTest {
         assertEquals(listOf(null, null, HeatWarning.WARM_NEAR_FULL, null, null), warnings)
     }
 
+    @Test
+    fun theAverageTemperatureCountsTimeAndNotReadings() {
+        val session = record(
+            reading(minute = 0, level = 50, temperatureC = 30f),
+            reading(minute = 30, level = 60, temperatureC = 30f),
+            reading(minute = 31, level = 61, temperatureC = 40f),
+            reading(minute = 32, level = 62, temperatureC = 40f),
+        ).active
+
+        // 30 minutes at 30 C, one at 35 C on the way up, and one at 40 C.
+        assertEquals(975f / 32, checkNotNull(session?.averageTemperatureC), 0.01f)
+    }
+
+    @Test
+    fun twoReadingsAtOneMomentKeepTheAverage() {
+        val session = record(
+            reading(minute = 0, level = 50, temperatureC = 30f),
+            reading(minute = 0, level = 50, temperatureC = 32f),
+        ).active
+
+        assertEquals(30f, checkNotNull(session?.averageTemperatureC), 0f)
+    }
+
+    @Test
+    fun anImplausibleTemperatureLeavesNoTrace() {
+        val effect = record(
+            reading(minute = 0, level = 50, temperatureC = 30f),
+            reading(minute = 1, level = 51, temperatureC = 150f),
+        )
+
+        assertEquals(30f, effect.active?.maxTemperatureC)
+        assertEquals(30f, effect.active?.averageTemperatureC)
+        assertNull(effect.heatWarning)
+    }
+
     /** Applies [readings] in order, as the repository does, and returns the last effect. */
     private fun record(vararg readings: BatterySnapshot, targetPercent: Int = 100): ReadingEffect {
         var effect = ReadingEffect(ended = null, active = null, alarmDue = false)

@@ -25,6 +25,8 @@ class BatteryMonitor(
             }
         }
 
+        // The returned stored broadcast is the first reading. A receiver that is not exported
+        // gets that broadcast delivered only on newer Android versions, so do not rely on it.
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         val sticky = ContextCompat.registerReceiver(
             context,

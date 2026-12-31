@@ -3,6 +3,7 @@ package com.synosoftware.battery.data.session
 import com.synosoftware.battery.domain.AlarmResult
 import com.synosoftware.battery.domain.ChargeReading
 import com.synosoftware.battery.domain.ChargeSessionMetrics
+import com.synosoftware.battery.domain.PLAUSIBLE_TEMPERATURE_C
 
 fun ChargeSessionEntity.toMetrics(): ChargeSessionMetrics {
     return ChargeSessionMetrics(
@@ -42,4 +43,9 @@ private fun ChargeSessionEntity.alarmResult(): AlarmResult? {
     )
 }
 
-fun ChargeSampleEntity.toReading() = ChargeReading(timeMs, levelPercent, temperatureC)
+/** The table keeps the temperature as the phone gave it, so one that cannot be right is left out here. */
+fun ChargeSampleEntity.toReading() = ChargeReading(
+    timeMs = timeMs,
+    levelPercent = levelPercent,
+    temperatureC = temperatureC?.takeIf { it in PLAUSIBLE_TEMPERATURE_C },
+)

@@ -11,7 +11,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.synosoftware.battery.BatteryApp
 import com.synosoftware.battery.domain.BatterySnapshot
-import com.synosoftware.battery.domain.buildChargeRateBuckets
+import com.synosoftware.battery.domain.buildChargeRates
+import com.synosoftware.battery.domain.minutesToLevel
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -53,12 +54,12 @@ class ChargeRecordWorker(
 
         container.recorder.record(snapshot, preferences)
 
-        val minutesToTarget = container.decisionEngine.analyze(
+        val minutesToTarget = minutesToLevel(
+            targetPercent = target,
             snapshot = snapshot,
             session = sessions.observeActiveSession().first(),
-            targetPercent = target,
-            historicalBuckets = buildChargeRateBuckets(sessions.observeFinishedSessions().first()),
-        ).timeToTargetMinutes
+            rates = buildChargeRates(sessions.observeFinishedSessions().first()),
+        )
         return minutesToNextReading(snapshot, target, minutesToTarget)
     }
 

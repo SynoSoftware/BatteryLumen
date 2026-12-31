@@ -25,6 +25,7 @@ import com.synosoftware.battery.domain.FULL_PERCENT
 import com.synosoftware.battery.domain.SessionStatus
 import com.synosoftware.battery.domain.StressLevel
 import com.synosoftware.battery.domain.chargeCourse
+import com.synosoftware.battery.domain.plausibleTemperatureC
 import com.synosoftware.battery.domain.summarize
 import com.synosoftware.battery.i18n.T
 import com.synosoftware.battery.i18n.TR
@@ -137,7 +138,7 @@ private fun BatteryNow(
 ) {
     val snapshot = state.currentSnapshot
     val levelPercent = snapshot?.levelPercent
-    val temperatureC = snapshot?.temperatureC
+    val temperatureC = snapshot?.plausibleTemperatureC
     val alarmPercent = state.preferences.targetChargePercent
     val fault = state.alarmFault
     val fontScale = LocalDensity.current.fontScale

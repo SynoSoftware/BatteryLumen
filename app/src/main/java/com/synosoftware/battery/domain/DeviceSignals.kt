@@ -22,7 +22,7 @@ enum class SignalState {
 }
 
 fun BatterySnapshot.stateOf(signal: Signal): SignalState = when (signal) {
-    Signal.TEMPERATURE -> stateOf(temperatureC) { it in -30f..90f }
+    Signal.TEMPERATURE -> stateOf(temperatureC) { it in PLAUSIBLE_TEMPERATURE_C }
     Signal.VOLTAGE -> stateOf(voltageMv) { it in 2_500..10_000 }
     Signal.CURRENT -> stateOf(currentUa) { isPlausibleCurrent(it) }
     Signal.CHARGE_COUNTER -> stateOf(chargeCounterUah) { counter ->
@@ -32,6 +32,10 @@ fun BatterySnapshot.stateOf(signal: Signal): SignalState = when (signal) {
     Signal.CONDITION -> stateOf(condition) { true }
     Signal.ANDROID_HEALTH -> stateOf(androidHealthPercent) { it in 1..100 }
 }
+
+/** The temperature as a fact about the battery: null when the phone gives none, or one that cannot be right. */
+val BatterySnapshot.plausibleTemperatureC: Float?
+    get() = temperatureC?.takeIf { it in PLAUSIBLE_TEMPERATURE_C }
 
 /**
  * The full capacity the fuel gauge implies at this moment, or null when the phone gives no
@@ -60,6 +64,8 @@ private fun <Value : Any> stateOf(value: Value?, isPlausible: (Value) -> Boolean
     isPlausible(value) -> SignalState.REPORTED
     else -> SignalState.IMPLAUSIBLE
 }
+
+val PLAUSIBLE_TEMPERATURE_C = -30f..90f
 
 /** Below this level the whole-percent rounding of the level makes the division too coarse. */
 const val MIN_COUNTER_LEVEL_PERCENT = 50

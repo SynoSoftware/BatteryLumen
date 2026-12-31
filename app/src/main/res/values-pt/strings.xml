@@ -76,7 +76,7 @@
     <string name="decision_reason_cold_fast_charge">Carregamento rápido com frio</string>
     <string name="decision_reason_fast_charge_heat">O carregamento rápido gera calor</string>
     <string name="decision_reason_fast_charge_near_full">Carregamento rápido perto da carga completa</string>
-    <string name="decision_reason_hot_above_85_long">Quente e acima de 85%% por %1$s</string>
+    <string name="decision_reason_hot_above_85_long">Quente em 85%% ou mais por %1$s</string>
     <string name="decision_reason_near_full">Quase cheia durante o carregamento</string>
     <string name="decision_reason_not_charging">Não está carregando</string>
     <string name="decision_reason_temperature_unavailable">O telefone não informa a temperatura</string>
@@ -87,7 +87,7 @@
     <string name="decision_reason_hot">Quente, %1$s</string>
     <string name="decision_reason_hot_earlier">Ficou quente nesta carga</string>
     <string name="decision_reason_hot_on_battery">Quente, sem carregar</string>
-    <string name="decision_reason_near_full_long">Acima de 90%% por %1$s</string>
+    <string name="decision_reason_near_full_long">90%% ou mais por %1$s</string>
     <string name="decision_reason_paused">Carga pausada pelo telefone</string>
     <string name="decision_reason_too_hot">Quente demais, %1$s</string>
     <string name="decision_reason_warm">Morno, %1$s</string>
@@ -249,7 +249,7 @@
     <string name="signal_implausible">Não plausível</string>
     <string name="signal_loss_android_health">Só apps do sistema podem lê-la</string>
     <string name="signal_loss_charge_counter">Sem valor de capacidade neste telefone</string>
-    <string name="signal_loss_current">O tempo até a meta usa só o nível</string>
+    <string name="signal_loss_current">Sem conselhos sobre carregamento rápido</string>
     <string name="signal_loss_cycle_count">A idade da bateria fica desconhecida</string>
     <string name="signal_loss_temperature">Os conselhos usam só o nível</string>
     <string name="signal_missing">Não informado</string>
@@ -333,7 +333,7 @@
     <string name="charge_from_to">%1$s%% a %2$s%%</string>
     <string name="charge_hottest">Máxima</string>
     <string name="charge_last">Última carga</string>
-    <string name="charge_near_full">Acima de 90%%</string>
+    <string name="charge_near_full">90%% ou mais</string>
     <string name="charge_readings">Leituras</string>
     <string name="charge_readings_apart">%1$s, até %2$s entre elas</string>
     <string name="charge_readings_close">%1$s, a cada poucos segundos</string>

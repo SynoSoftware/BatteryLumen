@@ -14,18 +14,20 @@ import com.synosoftware.battery.data.preferences.TemperatureUnit
 import com.synosoftware.battery.data.preferences.ThemeMode
 import com.synosoftware.battery.data.preferences.UserPreferences
 import com.synosoftware.battery.data.session.ChargeSessionRepository
-import com.synosoftware.battery.domain.BatteryDecisionEngine
 import com.synosoftware.battery.domain.BatterySnapshot
 import com.synosoftware.battery.domain.CapacityEstimate
 import com.synosoftware.battery.domain.CapacityPoint
-import com.synosoftware.battery.domain.ChargeRateBucket
+import com.synosoftware.battery.domain.CapacityTrend
 import com.synosoftware.battery.domain.ChargeReading
 import com.synosoftware.battery.domain.ChargeSessionMetrics
 import com.synosoftware.battery.domain.MISSED_CHARGE_DAYS
+import com.synosoftware.battery.domain.RateKey
 import com.synosoftware.battery.domain.assess
+import com.synosoftware.battery.domain.batteryDecision
 import com.synosoftware.battery.domain.batteryHealth
 import com.synosoftware.battery.domain.buildCapacityPoints
-import com.synosoftware.battery.domain.buildChargeRateBuckets
+import com.synosoftware.battery.domain.buildChargeRates
+import com.synosoftware.battery.domain.capacityTrend
 import com.synosoftware.battery.domain.estimateCapacity
 import com.synosoftware.battery.ui.model.BatteryEvent
 import com.synosoftware.battery.ui.model.BatteryUiState
@@ -56,7 +58,6 @@ class BatteryViewModel(
     private val batteryMonitor: BatteryMonitor,
     private val sessionRepository: ChargeSessionRepository,
     private val settingsRepository: SettingsRepository,
-    private val decisionEngine: BatteryDecisionEngine,
     private val recorder: ChargeRecorder,
     private val exporter: DataExporter,
     private val readAccess: () -> AppAccess,
@@ -103,12 +104,12 @@ class BatteryViewModel(
             preferences = preferences,
             currentSnapshot = snapshot,
             decision = snapshot?.let {
-                decisionEngine.analyze(
+                batteryDecision(
                     snapshot = it,
                     session = active,
                     targetPercent = preferences.targetChargePercent,
-                    estimatedCapacityMah = (history.capacity.estimatedCapacityMah ?: preferences.designCapacityMah)?.toDouble(),
-                    historicalBuckets = history.buckets,
+                    capacityMah = (history.capacity?.capacityMah ?: preferences.designCapacityMah)?.toDouble(),
+                    rates = history.rates,
                 )
             },
             activeSession = active?.let { SessionRow(it, assess(it, preferences.designCapacityMah)) },
@@ -118,10 +119,12 @@ class BatteryViewModel(
             health = batteryHealth(
                 snapshot = snapshot,
                 estimate = history.capacity,
+                trend = history.trend,
+                usefulSessionCount = history.points.size,
                 designCapacityMah = preferences.designCapacityMah,
                 missedChargeCount = missedChargeCount(history.days, active),
             ),
-            healthTrend = history.trend,
+            healthTrend = history.points,
             access = access,
         )
     }.stateIn(
@@ -227,9 +230,10 @@ class BatteryViewModel(
             days = finished.map { SessionRow(it, assess(it, designCapacityMah)) }
                 .groupBy { it.session.lastSeenAtMs.toLocalDate() }
                 .map { (date, charges) -> ChargeDay(date, charges) },
+            points = points,
             capacity = estimateCapacity(points),
-            trend = points,
-            buckets = buildChargeRateBuckets(finished),
+            trend = capacityTrend(points),
+            rates = buildChargeRates(finished),
         )
     }
 
@@ -244,8 +248,9 @@ class BatteryViewModel(
 
     private data class History(
         val days: List<ChargeDay> = emptyList(),
-        val capacity: CapacityEstimate = CapacityEstimate(),
-        val trend: List<CapacityPoint> = emptyList(),
-        val buckets: List<ChargeRateBucket> = emptyList(),
+        val points: List<CapacityPoint> = emptyList(),
+        val capacity: CapacityEstimate? = null,
+        val trend: CapacityTrend = CapacityTrend.MoreSessionsNeeded,
+        val rates: Map<RateKey, Double> = emptyMap(),
     )
 }

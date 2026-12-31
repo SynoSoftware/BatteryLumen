@@ -8,6 +8,7 @@ import com.synosoftware.battery.domain.TOO_HOT_C
 import com.synosoftware.battery.domain.VERY_HOT_C
 import com.synosoftware.battery.domain.WARM_C
 import com.synosoftware.battery.domain.WARM_NEAR_FULL_WARNING_SEC
+import com.synosoftware.battery.domain.plausibleTemperatureC
 
 /** What one battery reading does to the stored sessions. */
 internal class ReadingEffect(
@@ -102,6 +103,7 @@ private fun newSession(
     snapshot: BatterySnapshot,
     followsMissedCharge: Boolean,
 ): ChargeSessionEntity {
+    val temperature = snapshot.plausibleTemperatureC
     return ChargeSessionEntity(
         startedAtMs = snapshot.timestampMs,
         lastSeenAtMs = snapshot.timestampMs,
@@ -109,10 +111,10 @@ private fun newSession(
         currentLevelPercent = snapshot.levelPercent,
         startChargeCounterUah = snapshot.chargeCounterUah,
         currentChargeCounterUah = snapshot.chargeCounterUah,
-        startTemperatureC = snapshot.temperatureC,
-        currentTemperatureC = snapshot.temperatureC,
-        maxTemperatureC = snapshot.temperatureC,
-        averageTemperatureC = snapshot.temperatureC,
+        startTemperatureC = temperature,
+        currentTemperatureC = temperature,
+        maxTemperatureC = temperature,
+        averageTemperatureC = temperature,
         chargingSource = snapshot.chargingSource,
         chargingState = snapshot.chargingState,
         status = SessionStatus.ACTIVE,
@@ -126,8 +128,7 @@ private fun newSession(
 
 private fun ChargeSessionEntity.sampledBy(snapshot: BatterySnapshot): ChargeSessionEntity {
     val seconds = secondsTo(snapshot)
-    val temperature = snapshot.temperatureC
-    val samples = sampleCount + 1
+    val temperature = snapshot.plausibleTemperatureC
 
     return exposedFor(seconds, snapshot).copy(
         lastSeenAtMs = snapshot.timestampMs,
@@ -135,17 +136,28 @@ private fun ChargeSessionEntity.sampledBy(snapshot: BatterySnapshot): ChargeSess
         currentChargeCounterUah = snapshot.chargeCounterUah ?: currentChargeCounterUah,
         currentTemperatureC = temperature,
         maxTemperatureC = listOfNotNull(maxTemperatureC, temperature).maxOrNull(),
-        averageTemperatureC = when {
-            averageTemperatureC == null -> temperature
-            temperature == null -> averageTemperatureC
-            else -> (averageTemperatureC * sampleCount + temperature) / samples
-        },
+        averageTemperatureC = averageWith(temperature, snapshot.timestampMs),
         chargingSource = snapshot.chargingSource,
         chargingState = snapshot.chargingState,
-        sampleCount = samples,
+        sampleCount = sampleCount + 1,
         gainPercent = (snapshot.levelPercent - startLevelPercent).coerceAtLeast(0),
         longestGapSec = maxOf(longestGapSec, seconds),
     )
+}
+
+/**
+ * The average over time. The open app reads every few seconds and the background job every few
+ * minutes, so an average over the readings would count mostly the minutes the app was open. A
+ * gap that lacks the temperature at one of its ends leaves the average as it is.
+ */
+private fun ChargeSessionEntity.averageWith(temperatureC: Float?, timeMs: Long): Float? {
+    if (averageTemperatureC == null) return temperatureC
+    if (temperatureC == null || currentTemperatureC == null) return averageTemperatureC
+    val gapMs = (timeMs - lastSeenAtMs).coerceAtLeast(0L)
+    val totalMs = (lastSeenAtMs - startedAtMs).coerceAtLeast(0L) + gapMs
+    if (totalMs == 0L) return averageTemperatureC
+    val gapAverageC = (currentTemperatureC + temperatureC) / 2
+    return averageTemperatureC + (gapAverageC - averageTemperatureC) * gapMs / totalMs
 }
 
 /**
@@ -193,7 +205,7 @@ private class Exposure(
  */
 private fun ChargeSessionEntity.exposedFor(seconds: Long, next: BatterySnapshot): ChargeSessionEntity {
     val before = Exposure(currentTemperatureC, currentLevelPercent)
-    val after = Exposure(next.temperatureC, next.levelPercent)
+    val after = Exposure(next.plausibleTemperatureC, next.levelPercent)
     fun Long.plusIf(held: (Exposure) -> Boolean) = if (held(before) && held(after)) this + seconds else this
 
     return copy(

@@ -4,9 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class BatteryDecisionEngineTest {
-    private val engine = BatteryDecisionEngine()
-
+class BatteryDecisionTest {
     @Test
     fun hotChargingAboveTargetIsHighStressAndSuggestsCooling() {
         val snapshot = snapshot(
@@ -15,7 +13,7 @@ class BatteryDecisionEngineTest {
             chargingState = ChargingState.CHARGING,
         )
 
-        val decision = engine.analyze(snapshot, null, 85)
+        val decision = batteryDecision(snapshot, null, 85)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
         assertEquals(DecisionAction.COOL_OR_UNPLUG, decision.action)
@@ -29,7 +27,7 @@ class BatteryDecisionEngineTest {
             chargingState = ChargingState.CHARGING,
         )
 
-        val decision = engine.analyze(snapshot, null, 85)
+        val decision = batteryDecision(snapshot, null, 85)
 
         assertEquals(StressLevel.SEVERE_STRESS, decision.stress)
         assertEquals(DecisionAction.UNPLUG_NOW, decision.action)
@@ -44,7 +42,7 @@ class BatteryDecisionEngineTest {
             chargingState = ChargingState.CHARGING,
         )
 
-        val decision = engine.analyze(snapshot, null, 85)
+        val decision = batteryDecision(snapshot, null, 85)
 
         assertEquals(StressLevel.NORMAL, decision.stress)
         assertEquals(DecisionAction.UNPLUG_IF_NOT_NEEDED, decision.action)
@@ -58,7 +56,7 @@ class BatteryDecisionEngineTest {
             chargingState = ChargingState.PAUSED,
         )
 
-        val decision = engine.analyze(snapshot, null, 85)
+        val decision = batteryDecision(snapshot, null, 85)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
         assertEquals(DecisionAction.COOL_OR_UNPLUG, decision.action)
@@ -73,10 +71,35 @@ class BatteryDecisionEngineTest {
             chargingState = ChargingState.CHARGING,
         )
 
-        val decision = engine.analyze(snapshot, null, 85)
+        val decision = batteryDecision(snapshot, null, 85)
 
         assertTrue(decision.stress == StressLevel.GOOD || decision.stress == StressLevel.NORMAL)
         assertEquals(DecisionAction.CONTINUE, decision.action)
+    }
+
+    @Test
+    fun coolChargingAtALowAlarmLevelSuggestsUnplugging() {
+        val decision = batteryDecision(snapshot(55, 31f, ChargingState.CHARGING), null, targetPercent = 50)
+
+        assertEquals(StressLevel.GOOD, decision.stress)
+        assertEquals(DecisionAction.UNPLUG_IF_NOT_NEEDED, decision.action)
+    }
+
+    @Test
+    fun earlierHeatCountsWithoutATemperatureNow() {
+        val session = sessionMetrics(
+            lastSeenAtMs = 20 * 60_000L,
+            startLevelPercent = 40,
+            currentLevelPercent = 50,
+            status = SessionStatus.ACTIVE,
+        ).copy(maxTemperatureC = 44f, timeAbove43Sec = 11 * 60L)
+
+        val decision = batteryDecision(snapshot(50, null, ChargingState.CHARGING), session, 85)
+
+        // The hottest moment is past, so it must not read as the temperature now.
+        assertEquals(StressLevel.HIGH_STRESS, decision.stress)
+        assertEquals(DecisionReason.HOT_EARLIER, decision.reason)
+        assertEquals(DecisionAction.AVOID_FULL, decision.action)
     }
 
     @Test
@@ -94,7 +117,7 @@ class BatteryDecisionEngineTest {
             timeAbove90Sec = 65 * 60L,
         )
 
-        val decision = engine.analyze(snapshot, session, 85)
+        val decision = batteryDecision(snapshot, session, 85)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
         assertEquals(DecisionReason.NEAR_FULL_LONG, decision.reason)
@@ -110,7 +133,7 @@ class BatteryDecisionEngineTest {
             chargingState = ChargingState.CHARGING,
         )
 
-        val decision = engine.analyze(snapshot, null, 85)
+        val decision = batteryDecision(snapshot, null, 85)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
         assertEquals(DecisionAction.COOL_OR_UNPLUG, decision.action)
@@ -124,7 +147,7 @@ class BatteryDecisionEngineTest {
             chargingState = ChargingState.CHARGING,
         )
 
-        val decision = engine.analyze(snapshot, null, 85)
+        val decision = batteryDecision(snapshot, null, 85)
 
         assertEquals(StressLevel.SEVERE_STRESS, decision.stress)
         assertEquals(DecisionAction.UNPLUG_NOW, decision.action)
@@ -145,7 +168,7 @@ class BatteryDecisionEngineTest {
             timeHotAndAbove85Sec = 700L,
         )
 
-        val decision = engine.analyze(snapshot, session, 85)
+        val decision = batteryDecision(snapshot, session, 85)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
         assertEquals(DecisionReason.HOT_ABOVE_85_LONG, decision.reason)
@@ -166,7 +189,7 @@ class BatteryDecisionEngineTest {
             timeVeryHotAndAbove90Sec = 200L,
         )
 
-        val decision = engine.analyze(snapshot, session, 85)
+        val decision = batteryDecision(snapshot, session, 85)
 
         assertEquals(StressLevel.SEVERE_STRESS, decision.stress)
         assertEquals(DecisionReason.VERY_HOT_NEAR_FULL_LONG, decision.reason)
@@ -174,7 +197,7 @@ class BatteryDecisionEngineTest {
 
     @Test
     fun hotPhoneOnBatteryShouldCool() {
-        val decision = engine.analyze(snapshot(71, 42f, ChargingState.DISCHARGING, source = ChargingSource.NONE), null, 85)
+        val decision = batteryDecision(snapshot(71, 42f, ChargingState.DISCHARGING, source = ChargingSource.NONE), null, 85)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
         assertEquals(DecisionReason.HOT_ON_BATTERY, decision.reason)
@@ -183,7 +206,7 @@ class BatteryDecisionEngineTest {
 
     @Test
     fun coolPhoneOnBatteryNeedsNothing() {
-        val decision = engine.analyze(snapshot(71, 28f, ChargingState.DISCHARGING, source = ChargingSource.NONE), null, 85)
+        val decision = batteryDecision(snapshot(71, 28f, ChargingState.DISCHARGING, source = ChargingSource.NONE), null, 85)
 
         assertEquals(StressLevel.GOOD, decision.stress)
         assertEquals(DecisionAction.NONE, decision.action)
@@ -199,7 +222,7 @@ class BatteryDecisionEngineTest {
             chargeCounterUah = 2_000_000,
         )
 
-        val decision = engine.analyze(snapshot, null, 85, estimatedCapacityMah = 3_000.0)
+        val decision = batteryDecision(snapshot, null, 85, capacityMah = 3_000.0)
 
         assertEquals(StressLevel.HIGH_STRESS, decision.stress)
         assertEquals(DecisionReason.COLD_FAST_CHARGE, decision.reason)
@@ -207,23 +230,15 @@ class BatteryDecisionEngineTest {
     }
 
     @Test
-    fun timeToTargetFallsBackToHistoricalBucketsWhenNoActiveSession() {
+    fun timeToTargetFallsBackToTheHistoryWhenNoActiveSession() {
         val snapshot = snapshot(
             levelPercent = 80,
             temperatureC = 32f,
             chargingState = ChargingState.CHARGING,
         )
-        val buckets = listOf(
-            ChargeRateBucket(
-                band = SocBand(80, 85),
-                plugType = ChargingSource.AC,
-                tempBand = TempBand.NORMAL,
-                medianPctPerMinute = 0.5,
-                sampleCount = 5,
-            ),
-        )
+        val rates = mapOf(RateKey(ChargeBand.FROM_80, ChargingSource.AC, TempBand.NORMAL) to 0.5)
 
-        val decision = engine.analyze(snapshot, null, 85, historicalBuckets = buckets)
+        val decision = batteryDecision(snapshot, null, 85, rates = rates)
 
         assertEquals(10, decision.timeToTargetMinutes)
     }
@@ -245,7 +260,7 @@ class BatteryDecisionEngineTest {
             timeAbove80Sec = 10 * 60L,
         )
 
-        val decision = engine.analyze(snapshot, session, 85)
+        val decision = batteryDecision(snapshot, session, 85)
 
         assertEquals(15, decision.timeToTargetMinutes)
     }

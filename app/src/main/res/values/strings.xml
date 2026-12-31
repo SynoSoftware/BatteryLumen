@@ -76,7 +76,7 @@
     <string name="decision_reason_cold_fast_charge">Fast charging while cold</string>
     <string name="decision_reason_fast_charge_heat">Fast charging adds heat</string>
     <string name="decision_reason_fast_charge_near_full">Fast charging near full charge</string>
-    <string name="decision_reason_hot_above_85_long">Hot and over 85%% for %1$s</string>
+    <string name="decision_reason_hot_above_85_long">Hot at 85%% or more for %1$s</string>
     <string name="decision_reason_near_full">Near full while charging</string>
     <string name="decision_reason_not_charging">Not charging</string>
     <string name="decision_reason_temperature_unavailable">The phone gives no temperature</string>
@@ -87,7 +87,7 @@
     <string name="decision_reason_hot">Hot, %1$s</string>
     <string name="decision_reason_hot_earlier">Hot earlier in this charge</string>
     <string name="decision_reason_hot_on_battery">Hot, not charging</string>
-    <string name="decision_reason_near_full_long">Over 90%% for %1$s</string>
+    <string name="decision_reason_near_full_long">90%% or more for %1$s</string>
     <string name="decision_reason_paused">Charging paused by the phone</string>
     <string name="decision_reason_too_hot">Too hot, %1$s</string>
     <string name="decision_reason_warm">Warm, %1$s</string>
@@ -247,7 +247,7 @@
     <string name="signal_implausible">Not plausible</string>
     <string name="signal_loss_android_health">Only system apps can read it</string>
     <string name="signal_loss_charge_counter">No capacity figure on this phone</string>
-    <string name="signal_loss_current">Time to target uses the level only</string>
+    <string name="signal_loss_current">No advice about fast charging</string>
     <string name="signal_loss_cycle_count">The battery\'s age stays unknown</string>
     <string name="signal_loss_temperature">Advice uses the level only</string>
     <string name="signal_missing">Not reported</string>
@@ -331,7 +331,7 @@
     <string name="charge_from_to">%1$s%% to %2$s%%</string>
     <string name="charge_hottest">Hottest</string>
     <string name="charge_last">Last charge</string>
-    <string name="charge_near_full">Over 90%%</string>
+    <string name="charge_near_full">90%% or more</string>
     <string name="charge_readings">Readings</string>
     <string name="charge_readings_apart">%1$s, up to %2$s apart</string>
     <string name="charge_readings_close">%1$s, seconds apart</string>

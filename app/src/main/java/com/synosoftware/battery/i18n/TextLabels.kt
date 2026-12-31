@@ -126,7 +126,6 @@ fun signalLossText(signal: Signal): UiText? = when (signal) {
 }
 
 fun stressText(stress: StressLevel): UiText = when (stress) {
-    StressLevel.EXCELLENT -> TR(R.string.stress_excellent)
     StressLevel.GOOD -> TR(R.string.stress_good)
     StressLevel.NORMAL -> TR(R.string.stress_normal)
     StressLevel.HIGH_STRESS -> TR(R.string.stress_high)

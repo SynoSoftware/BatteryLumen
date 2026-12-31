@@ -23,6 +23,7 @@ import com.synosoftware.battery.domain.ChargingState
 import com.synosoftware.battery.domain.HOT_C
 import com.synosoftware.battery.domain.SessionAssessment
 import com.synosoftware.battery.domain.SessionStatus
+import com.synosoftware.battery.domain.plausibleTemperatureC
 import com.synosoftware.battery.i18n.Localized
 import com.synosoftware.battery.i18n.T
 import com.synosoftware.battery.i18n.TimeTexts
@@ -123,7 +124,10 @@ fun ChargesScreen(
             Filters(
                 filter = filter,
                 modifier = if (filtersStick) {
-                    Modifier.heatBackdropAt(contentPadding.calculateTopPadding(), state.currentSnapshot?.temperatureC)
+                    Modifier.heatBackdropAt(
+                        contentPadding.calculateTopPadding(),
+                        state.currentSnapshot?.plausibleTemperatureC,
+                    )
                 } else {
                     Modifier
                 },
