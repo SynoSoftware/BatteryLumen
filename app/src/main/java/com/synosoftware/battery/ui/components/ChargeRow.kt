@@ -25,7 +25,6 @@ import com.synosoftware.battery.domain.ChargeSessionMetrics
 import com.synosoftware.battery.domain.ChargingIssue
 import com.synosoftware.battery.domain.ChargingState
 import com.synosoftware.battery.domain.ChargingSummary
-import com.synosoftware.battery.domain.HOT_C
 import com.synosoftware.battery.domain.SessionStatus
 import com.synosoftware.battery.domain.WARM_C
 import com.synosoftware.battery.domain.summarize
@@ -57,18 +56,25 @@ private fun Mark(@DrawableRes iconRes: Int, tint: Color, text: String) {
 @Composable
 fun ChargeMark(session: ChargeSessionMetrics, chargingState: ChargingState?, unit: TemperatureUnit) {
     val scheme = MaterialTheme.colorScheme
-    val maxTemperatureC = session.maxTemperatureC ?: 0f
-    val temperature = temperatureText(session.maxTemperatureC, unit).asString()
-    when {
-        session.isActive -> when (chargingState) {
+    if (session.isActive) {
+        when (chargingState) {
             ChargingState.FULL -> Mark(R.drawable.lucide_check, scheme.primary, T(R.string.charging_state_full))
             ChargingState.PAUSED -> Mark(R.drawable.lucide_pause, scheme.onSurfaceVariant, T(R.string.charging_state_paused))
             else -> Mark(R.drawable.lucide_zap, scheme.primary, T(R.string.charging_state_charging))
         }
-        maxTemperatureC >= HOT_C -> Mark(R.drawable.lucide_triangle_alert, scheme.caution, temperature)
-        summarize(listOf(session)).issue == ChargingIssue.NEAR_FULL_LONG ->
+        return
+    }
+    val summary = summarize(listOf(session))
+    val maxTemperatureC = summary.maxTemperatureC
+    val temperature = temperatureText(maxTemperatureC, unit).asString()
+    when (summary.issue) {
+        ChargingIssue.VERY_HOT, ChargingIssue.HOT_LONG, ChargingIssue.HOT ->
+            Mark(R.drawable.lucide_triangle_alert, scheme.caution, temperature)
+        ChargingIssue.NEAR_FULL_LONG ->
             Mark(R.drawable.lucide_triangle_alert, scheme.caution, T(R.string.charge_near_full))
-        maxTemperatureC >= WARM_C -> AppText(text = temperature, style = MaterialTheme.typography.bodyMedium)
+        ChargingIssue.NONE -> if (maxTemperatureC != null && maxTemperatureC >= WARM_C) {
+            AppText(text = temperature, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

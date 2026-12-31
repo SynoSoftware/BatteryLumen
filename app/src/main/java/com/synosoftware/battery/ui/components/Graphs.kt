@@ -1,8 +1,15 @@
 package com.synosoftware.battery.ui.components
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -13,11 +20,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.synosoftware.battery.domain.ChargeReading
@@ -43,9 +53,6 @@ class GraphPen(
         val layout = measurer.measure(text, style, maxLines = 1, softWrap = false)
         drawText(layout, topLeft = Offset(x - layout.size.width * alignX, y - layout.size.height * alignY))
     }
-
-    /** The space left of the plot, which holds [labels]. */
-    fun DrawScope.gutter(vararg labels: String): Float = labels.maxOf { widthOf(it) } + 6.dp.toPx()
 
     /** A tinted zone is where it gets bad. Its name stands above its limit, at the dashed edge. */
     fun DrawScope.badZone(name: String, limit: String, edge: Float, from: Float, to: Float, left: Float) {
@@ -92,6 +99,51 @@ fun DrawScope.roundStroke(width: Float) = Stroke(width.dp.toPx(), cap = StrokeCa
 /** Where [timeMs] lies between the first and the last moment, from 0 to 1. */
 fun partOfTime(timeMs: Long, fromMs: Long, toMs: Long): Float {
     return ((timeMs - fromMs).toFloat() / (toMs - fromMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+}
+
+/**
+ * Reads a graph by finger. The plot starts beside labels of [labelWidth] and ends [endGap] before
+ * the right edge. [onTouched] gets the finger's place in it, from 0 to 1, at each move. A finger
+ * that lifts calls [onPicked], and one that scrolls the page does not. [onLeft] comes last in both cases.
+ */
+@Composable
+fun Modifier.readByFinger(
+    labelWidth: Int,
+    endGap: Dp = 0.dp,
+    onTouched: (part: Float) -> Unit,
+    onPicked: () -> Unit = {},
+    onLeft: () -> Unit = {},
+): Modifier {
+    // A new reading brings new callbacks, and a restarted gesture would lose the finger.
+    val currentWidth by rememberUpdatedState(labelWidth)
+    val touched by rememberUpdatedState(onTouched)
+    val picked by rememberUpdatedState(onPicked)
+    val left by rememberUpdatedState(onLeft)
+    return pointerInput(endGap) {
+        fun touch(x: Float) {
+            val start = currentWidth + 6.dp.toPx()
+            touched(((x - start) / (size.width - start - endGap.toPx())).coerceIn(0f, 1f))
+        }
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            touch(down.position.x)
+            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                change.consume()
+                touch(change.position.x)
+            }
+            val isLifted = if (drag != null) {
+                horizontalDrag(drag.id) { change ->
+                    change.consume()
+                    touch(change.position.x)
+                }
+            } else {
+                // Without a drag the finger lifted, or a scroll took it over and consumed its move.
+                currentEvent.changes.all { it.changedToUp() }
+            }
+            if (isLifted) picked()
+            left()
+        }
+    }
 }
 
 @Composable

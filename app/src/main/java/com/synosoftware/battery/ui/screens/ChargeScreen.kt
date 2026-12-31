@@ -105,13 +105,13 @@ private fun ChargeFacts(charge: SessionRow, showsHottest: Boolean, unit: Tempera
     if (session.averageTemperatureC != null) {
         FactRow(T(R.string.charge_average), temperatureText(session.averageTemperatureC, unit).asString())
     }
-    if (session.timeAbove40Sec > 0) {
+    if (session.timeAbove40Sec >= MIN_SHOWN_SEC) {
         FactRow(
             label = T(R.string.charge_time_hot, temperatureLimitText(HOT_C, unit).asString()),
             value = exposureText(session.timeAbove40Sec, !session.isMonitored).asString(),
         )
     }
-    if (session.timeAbove85Sec > 0) {
+    if (session.timeAbove85Sec >= MIN_SHOWN_SEC) {
         FactRow(T(R.string.charge_time_above_85), exposureText(session.timeAbove85Sec, !session.isMonitored).asString())
     }
     FactRow(T(R.string.charge_readings), readingsText(session).asString())
@@ -120,6 +120,9 @@ private fun ChargeFacts(charge: SessionRow, showsHottest: Boolean, unit: Tempera
     }
     FactRow(T(R.string.charge_use), healthUseText(charge.assessment, unit).asString())
 }
+
+/** The texts count whole minutes, so a shorter time would show as zero. */
+private const val MIN_SHOWN_SEC = 60L
 
 private fun readingsText(session: ChargeSessionMetrics): UiText = when {
     session.sampleCount < 2 -> TR(R.string.value_count, session.sampleCount)

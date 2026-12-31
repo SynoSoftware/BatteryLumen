@@ -49,7 +49,6 @@ import com.synosoftware.battery.ui.theme.heatBackdropAt
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
-import kotlinx.coroutines.launch
 
 private enum class ChargeFilter {
     HOT,
@@ -80,23 +79,33 @@ fun ChargesScreen(
     val days = remember(state.finishedDays, state.activeSession, state.today) { state.chargeDays }
     val shownDays = remember(days, filter) { days.map { it.shownBy(filter) }.filter { it.charges.isNotEmpty() } }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val filtersStick by remember { derivedStateOf { listState.firstVisibleItemIndex >= FILTERS_INDEX } }
     val filtersHeightPx = with(LocalDensity.current) { FILTERS_HEIGHT.roundToPx() }
 
-    /** Goes to [date], or to the next older day that the list shows. */
-    suspend fun goTo(date: LocalDate, shown: List<ChargeDay>) {
+    /**
+     * Goes to [date], or to the next older day in [shown]. The list moves when it next draws, so
+     * a filter changed in the same step is already applied.
+     */
+    fun goTo(date: LocalDate, shown: List<ChargeDay>) {
         val index = shown.indexOfFirst { it.date <= date }.takeIf { it >= 0 } ?: shown.lastIndex
-        if (index >= 0) listState.scrollToItem(FILTERS_INDEX + 1 + index, -filtersHeightPx)
+        if (index >= 0) listState.requestScrollToItem(FILTERS_INDEX + 1 + index, -filtersHeightPx)
+    }
+
+    /** The first day that shows below the filters, or null while the graph above them is in view. */
+    fun seenDay(): LocalDate? {
+        if (!filtersStick) return null
+        val item = listState.layoutInfo.visibleItemsInfo
+            .firstOrNull { it.index > FILTERS_INDEX && it.offset + it.size > filtersHeightPx }
+        return item?.let { shownDays.getOrNull(it.index - FILTERS_INDEX - 1)?.date }
     }
 
     /** A new filter keeps the day the person looks at. */
     fun change(newFilter: ChargeFilter?) {
-        val seen = shownDays.getOrNull(listState.firstVisibleItemIndex - FILTERS_INDEX)?.date.takeIf { filtersStick }
+        val seen = seenDay()
         filter = newFilter
         if (seen != null) {
             val shown = days.map { it.shownBy(newFilter) }.filter { it.charges.isNotEmpty() }
-            scope.launch { goTo(seen, shown) }
+            goTo(seen, shown)
         }
     }
 
@@ -104,7 +113,7 @@ fun ChargesScreen(
         // A day that the filter hides opens without the filter.
         val shown = if (shownDays.any { it.date == date }) shownDays else days
         if (shown === days) filter = null
-        if (shown.any { it.date == date }) scope.launch { goTo(date, shown) }
+        if (shown.any { it.date == date }) goTo(date, shown)
     }
 
     if (days.isEmpty()) {
@@ -160,7 +169,7 @@ fun ChargesScreen(
             days = shownDays,
             onPicked = { month ->
                 picksMonth = false
-                scope.launch { goTo(month.atEndOfMonth(), shownDays) }
+                goTo(month.atEndOfMonth(), shownDays)
             },
             onDismiss = { picksMonth = false },
         )
@@ -226,6 +235,7 @@ private fun HotDaysCard(
             touchedIndex = touchedIndex,
             onTouched = { touchedIndex = it },
             onPicked = { touchedIndex?.let { onPicked(dates[it]) } },
+            onLeft = { touchedIndex = null },
         )
     }
 }

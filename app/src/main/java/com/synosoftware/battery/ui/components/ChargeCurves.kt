@@ -1,8 +1,6 @@
 package com.synosoftware.battery.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +20,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,23 +52,14 @@ fun ChargeCurves(course: List<ChargeReading>, times: TimeTexts, unit: Temperatur
     var touched by remember(fromMs) { mutableStateOf<ChargeReading?>(null) }
 
     Column(
-        Modifier.pointerInput(course, labelWidth) {
-            val left = labelWidth + 6.dp.toPx()
-            fun touch(x: Float) {
-                val part = ((x - left) / (size.width - left - 6.dp.toPx())).coerceIn(0f, 1f)
+        Modifier.readByFinger(
+            labelWidth = labelWidth,
+            endGap = 6.dp,
+            onTouched = { part ->
                 val timeMs = fromMs + ((toMs - fromMs) * part).toLong()
                 touched = course.minBy { abs(it.timeMs - timeMs) }
-            }
-            detectTapGestures(onPress = { touch(it.x) })
-        }.pointerInput(course, labelWidth) {
-            val left = labelWidth + 6.dp.toPx()
-            detectHorizontalDragGestures { change, _ ->
-                change.consume()
-                val part = ((change.position.x - left) / (size.width - left - 6.dp.toPx())).coerceIn(0f, 1f)
-                val timeMs = fromMs + ((toMs - fromMs) * part).toLong()
-                touched = course.minBy { abs(it.timeMs - timeMs) }
-            }
-        },
+            },
+        ),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp),

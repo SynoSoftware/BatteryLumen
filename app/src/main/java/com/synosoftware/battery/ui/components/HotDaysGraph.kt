@@ -1,19 +1,14 @@
 package com.synosoftware.battery.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,7 +39,10 @@ class DayBar(
     val isFaint: Boolean,
 )
 
-/** The hottest moment of each day. A finger names a day through [onTouched], and lifting it picks the day. */
+/**
+ * The hottest moment of each day. A finger names a day through [onTouched], and lifting it picks
+ * the day. [onLeft] comes after the pick, or alone when the finger scrolls the page.
+ */
 @Composable
 fun HotDaysGraph(
     days: List<DayBar>,
@@ -53,6 +51,7 @@ fun HotDaysGraph(
     touchedIndex: Int?,
     onTouched: (index: Int) -> Unit,
     onPicked: () -> Unit,
+    onLeft: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val pen = rememberGraphPen()
@@ -60,8 +59,6 @@ fun HotDaysGraph(
     val hotLimit = degreesText(HOT_C, unit)
     val bottomLabel = degreesText(GRAPH_BOTTOM_C, unit)
     val leftOf = maxOf(pen.widthOf(hot), pen.widthOf(hotLimit), pen.widthOf(bottomLabel))
-    val touched by rememberUpdatedState(onTouched)
-    val picked by rememberUpdatedState(onPicked)
     val hottest = days.withIndex().maxByOrNull { it.value.maxTemperatureC ?: 0f }?.index
     val named = touchedIndex ?: hottest
     val namedPeakC = named?.let { days[it].maxTemperatureC }
@@ -72,20 +69,12 @@ fun HotDaysGraph(
             .fillMaxWidth()
             .height(150.dp)
             .semantics { contentDescription = description }
-            .pointerInput(days.size, leftOf) {
-                fun touch(x: Float) {
-                    val left = leftOf + 6.dp.toPx()
-                    touched((((x - left) / (size.width - left)) * days.size).toInt().coerceIn(days.indices))
-                }
-                detectTapGestures(onPress = { touch(it.x) }, onTap = { picked() })
-            }
-            .pointerInput(days.size, leftOf) {
-                val left = leftOf + 6.dp.toPx()
-                detectHorizontalDragGestures(onDragEnd = { picked() }) { change, _ ->
-                    change.consume()
-                    touched((((change.position.x - left) / (size.width - left)) * days.size).toInt().coerceIn(days.indices))
-                }
-            },
+            .readByFinger(
+                labelWidth = leftOf,
+                onTouched = { part -> onTouched((part * days.size).toInt().coerceIn(days.indices)) },
+                onPicked = onPicked,
+                onLeft = onLeft,
+            ),
     ) {
         val unitPx = 1.dp.toPx()
         val left = leftOf + 6 * unitPx
