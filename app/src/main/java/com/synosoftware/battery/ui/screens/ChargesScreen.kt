@@ -133,6 +133,7 @@ fun ChargesScreen(
         stickyHeader(key = "filters") {
             Filters(
                 filter = filter,
+                hasMonths = shownDays.isNotEmpty(),
                 modifier = if (filtersStick) {
                     Modifier.heatBackdropAt(
                         contentPadding.calculateTopPadding(),
@@ -246,6 +247,7 @@ private const val DAY_COUNT = 14
 @Composable
 private fun Filters(
     filter: ChargeFilter?,
+    hasMonths: Boolean,
     onFilter: (ChargeFilter?) -> Unit,
     onPickMonth: () -> Unit,
     modifier: Modifier = Modifier,
@@ -270,7 +272,7 @@ private fun Filters(
             )
         }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = onPickMonth) {
+        IconButton(onClick = onPickMonth, enabled = hasMonths) {
             LucideIcon(R.drawable.lucide_calendar, contentDescription = T(R.string.month_title), Modifier.size(24.dp))
         }
     }

@@ -125,10 +125,16 @@ class SettingsRepository(
             designCapacityMah = this[designCapacityKey]?.takeIf { it > 0 },
             temperatureUnit = this[temperatureUnitKey].toEnumOr(defaults.temperatureUnit),
             themeMode = this[themeModeKey].toEnumOr(defaults.themeMode),
-            language = this[languageKey].toEnumOr(defaults.language),
+            language = this[languageKey].toEnumOr(phoneLanguage()),
             recordsInBackground = this[recordsInBackgroundKey] ?: defaults.recordsInBackground,
             warnsAboutHeat = this[warnsAboutHeatKey] ?: defaults.warnsAboutHeat,
             recordingNoteRead = this[recordingNoteReadKey] ?: defaults.recordingNoteRead,
         )
+    }
+
+    /** The phone's language, or English when the app has no texts in it. */
+    private fun phoneLanguage(): AppLanguage {
+        val tag = context.resources.configuration.locales[0].language
+        return AppLanguage.entries.firstOrNull { it.tag == tag } ?: AppLanguage.ENGLISH
     }
 }

@@ -1,3 +1,6 @@
 <resources>
-    <style name="Theme.BatteryLumen" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <style name="Theme.BatteryLumen" parent="@android:style/Theme.Material.NoActionBar">
+        <!-- Shown until the app draws. It is DarkBackground of the app's theme. -->
+        <item name="android:windowBackground">#070D1B</item>
+    </style>
 </resources>

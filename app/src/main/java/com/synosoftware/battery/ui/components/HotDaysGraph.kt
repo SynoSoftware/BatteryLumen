@@ -105,7 +105,9 @@ fun HotDaysGraph(
             touchedIndex?.let { index ->
                 val name = days[index].name
                 val half = widthOf(name, strong) / 2f
-                write(name, x(index).coerceIn(left + half, size.width - half), size.height, 0.5f, 1f, strong)
+                // With large text a name can be wider than the plot. It then goes left of the plot, down to the edge.
+                val center = x(index).coerceAtLeast(left + half).coerceAtMost(size.width - half).coerceAtLeast(half)
+                write(name, center, size.height, 0.5f, 1f, strong)
             }
         }
     }

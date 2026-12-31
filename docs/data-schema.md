@@ -30,7 +30,7 @@ The session temperatures take only plausible readings. `charge_samples` keeps ea
 
 Domain code derives stress, usefulness and health display values on read.
 
-`DataStore` keeps `target_charge_percent`, `design_capacity_mah`, `temperature_unit`, `theme_mode`, `app_language`, `records_in_background`, `warns_about_heat`, and `recording_note_read`.
+`DataStore` keeps `target_charge_percent`, `design_capacity_mah`, `temperature_unit`, `theme_mode`, `app_language`, `records_in_background`, `warns_about_heat`, and `recording_note_read`. While `app_language` is not stored, the app takes the phone's language when it starts and when a setting changes, or English when it has no texts in that language.
 
 The cycle count, Android's condition and Android's health percent are shown from the reading now and are not stored.
 
