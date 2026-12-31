@@ -7,16 +7,16 @@ import org.junit.Test
 class BatteryHealthTest {
     @Test
     fun theReadingNowAnswersUntilThreeUsefulChargesExist() {
-        val health = health(estimate = CapacityEstimate(usefulSessionCount = 1), designCapacityMah = null)
+        val health = health(estimate = null, designCapacityMah = null)
 
         assertEquals(3_500, health.capacityMah)
         assertNull(health.capacityRangeMah)
-        assertNull(health.verdict)
+        assertNull(health.finding)
     }
 
     @Test
     fun designCapacityTurnsCapacityIntoPercent() {
-        val health = health(estimate = estimate(4_000, 3_900..4_100), designCapacityMah = 5_000)
+        val health = health(estimate = CapacityEstimate(4_000, 3_900..4_100), designCapacityMah = 5_000)
 
         assertEquals(80, health.percent)
         assertEquals(78..82, health.percentRange)
@@ -33,47 +33,36 @@ class BatteryHealthTest {
 
     @Test
     fun aUsedBatteryAtItsDesignCapacityGetsNoPercentAndNoVerdict() {
-        val health = health(estimate = estimate(4_000, 3_990..4_010), cycleCount = 412)
+        val health = health(estimate = CapacityEstimate(4_000, 3_990..4_010), cycleCount = 412)
 
-        assertEquals(HealthDoubt.WEAR_NOT_TRACKED, health.doubt)
+        assertEquals(HealthDoubt.WEAR_NOT_TRACKED, health.finding)
         assertEquals(4_000, health.capacityMah)
         assertNull(health.percent)
         assertNull(health.percentRange)
-        assertNull(health.verdict)
     }
 
     @Test
     fun aNewBatteryAtItsDesignCapacityIsNotInDoubt() {
-        val health = health(estimate = estimate(4_000, 3_990..4_010), cycleCount = 12)
+        val health = health(estimate = CapacityEstimate(4_000, 3_990..4_010), cycleCount = 12)
 
-        assertNull(health.doubt)
-        assertEquals(HealthVerdict.HOLDS_CHARGE, health.verdict)
+        assertEquals(HealthVerdict.HOLDS_CHARGE, health.finding)
     }
 
     @Test
     fun aYoungBatteryFarBelowItsDesignCapacityPutsThatCapacityInDoubt() {
-        val young = health(estimate = estimate(2_080, 2_000..2_160), cycleCount = 40)
-        val old = health(estimate = estimate(2_080, 2_000..2_160), cycleCount = 900)
+        val young = health(estimate = CapacityEstimate(2_080, 2_000..2_160), cycleCount = 40)
+        val old = health(estimate = CapacityEstimate(2_080, 2_000..2_160), cycleCount = 900)
 
-        assertEquals(HealthDoubt.DESIGN_CAPACITY, young.doubt)
-        assertNull(young.verdict)
-        assertNull(old.doubt)
-        assertEquals(HealthVerdict.VERY_WORN, old.verdict)
+        assertEquals(HealthDoubt.DESIGN_CAPACITY, young.finding)
+        assertEquals(HealthVerdict.VERY_WORN, old.finding)
     }
 
-    private fun verdictFor(rangeMah: IntRange): HealthVerdict? {
-        return health(estimate = estimate(rangeMah.average().toInt(), rangeMah), cycleCount = 412).verdict
+    private fun verdictFor(rangeMah: IntRange): HealthFinding? {
+        return health(estimate = CapacityEstimate(rangeMah.average().toInt(), rangeMah), cycleCount = 412).finding
     }
-
-    private fun estimate(capacityMah: Int, rangeMah: IntRange) = CapacityEstimate(
-        estimatedCapacityMah = capacityMah,
-        likelyRangeMah = rangeMah,
-        usefulSessionCount = 5,
-        trend = CapacityTrend.Stable(days = 90, sessionCount = 12),
-    )
 
     private fun health(
-        estimate: CapacityEstimate,
+        estimate: CapacityEstimate?,
         designCapacityMah: Int? = 4_000,
         cycleCount: Int? = null,
     ) = batteryHealth(
@@ -89,6 +78,8 @@ class BatteryHealthTest {
             cycleCount = cycleCount,
         ),
         estimate = estimate,
+        trend = CapacityTrend.MoreSessionsNeeded,
+        usefulSessionCount = 5,
         designCapacityMah = designCapacityMah,
         missedChargeCount = 0,
     )

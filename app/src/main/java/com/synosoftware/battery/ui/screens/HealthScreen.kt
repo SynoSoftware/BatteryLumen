@@ -33,6 +33,7 @@ import com.synosoftware.battery.i18n.asString
 import com.synosoftware.battery.i18n.capacityRangeText
 import com.synosoftware.battery.i18n.conditionText
 import com.synosoftware.battery.i18n.healthAnswerText
+import com.synosoftware.battery.i18n.healthFigureText
 import com.synosoftware.battery.i18n.percentRangeText
 import com.synosoftware.battery.i18n.rememberTimeTexts
 import com.synosoftware.battery.ui.components.ActionLine
@@ -89,14 +90,14 @@ fun HealthScreen(
 
 @Composable
 private fun Answer(health: BatteryHealth) {
-    val action = when (health.verdict) {
+    val action = when (health.finding as? HealthVerdict) {
         HealthVerdict.WORN -> T(R.string.health_action_worn)
         HealthVerdict.VERY_WORN -> T(R.string.health_action_very_worn)
         HealthVerdict.HOLDS_CHARGE, HealthVerdict.NEARLY_WORN, null -> null
     }
     AnswerTitle(
         text = healthAnswerText(health).asString(),
-        warns = action != null || health.doubt != null,
+        warns = action != null || health.finding is HealthDoubt,
         style = MaterialTheme.typography.headlineMedium,
     )
     if (action != null) ActionLine(action)
@@ -128,7 +129,7 @@ private fun BatteryLeft(health: BatteryHealth, designCapacityMah: Int?, onOpenSe
                 percent = percent?.coerceAtMost(100),
                 color = MaterialTheme.colorScheme.heatGlow(NORMAL_C),
                 figure = figure,
-                description = if (caption != null) "$caption $figure" else healthAnswerText(health).asString(),
+                description = (healthFigureText(health) ?: healthAnswerText(health)).asString(),
                 caption = caption,
             )
         },
@@ -166,7 +167,7 @@ private fun CapacityTags(health: BatteryHealth, capacityMah: Int, designCapacity
     }
 
     val fontScale = LocalDensity.current.fontScale
-    val isDoubtful = health.doubt == HealthDoubt.DESIGN_CAPACITY
+    val isDoubtful = health.finding == HealthDoubt.DESIGN_CAPACITY
     HeroTag(
         name = T(R.string.health_when_new),
         value = T(R.string.value_mah, designCapacityMah),

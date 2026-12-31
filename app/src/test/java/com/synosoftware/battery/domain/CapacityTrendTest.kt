@@ -49,8 +49,7 @@ class CapacityTrendTest {
     fun theCapacityFollowsTheNewestSessions() {
         val estimate = estimateCapacity(points(4_000, 4_000, 4_020, 3_980, 3_990, 3_800, 3_780, 3_800, 3_820, 3_790))
 
-        assertEquals(3_800, estimate.estimatedCapacityMah)
-        assertEquals(10, estimate.usefulSessionCount)
+        assertEquals(3_800, estimate?.capacityMah)
     }
 
     private fun points(

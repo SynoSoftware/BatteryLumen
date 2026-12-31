@@ -115,10 +115,10 @@ private fun ChargeFacts(charge: SessionRow, showsHottest: Boolean, unit: Tempera
         FactRow(T(R.string.charge_time_above_85), exposureText(session.timeAbove85Sec, !session.isMonitored).asString())
     }
     FactRow(T(R.string.charge_readings), readingsText(session).asString())
-    if (charge.assessment is SessionAssessment.Useful && session.status != SessionStatus.ACTIVE) {
+    if (charge.assessment is SessionAssessment.Useful) {
         FactRow(T(R.string.fact_capacity), T(R.string.value_mah, charge.assessment.capacityMah.roundToInt()))
     }
-    FactRow(T(R.string.charge_use), healthUseText(session, charge.assessment, unit).asString())
+    FactRow(T(R.string.charge_use), healthUseText(charge.assessment, unit).asString())
 }
 
 private fun readingsText(session: ChargeSessionMetrics): UiText = when {

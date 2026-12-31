@@ -3,15 +3,18 @@ package com.synosoftware.battery.domain
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-enum class HealthVerdict {
+/** What the health figure tells: how the battery is, or why the figure cannot say. */
+sealed interface HealthFinding
+
+enum class HealthVerdict : HealthFinding {
     HOLDS_CHARGE,
     NEARLY_WORN,
     WORN,
     VERY_WORN,
 }
 
-/** Why the health figure may be wrong. A figure in doubt gets no verdict. */
-enum class HealthDoubt {
+/** Why the health figure may be wrong. */
+enum class HealthDoubt : HealthFinding {
     /** The gauge returns the design capacity after many cycles, so it probably never learns wear. */
     WEAR_NOT_TRACKED,
 
@@ -37,8 +40,8 @@ data class BatteryHealth(
     val cycleCount: Int? = null,
     val condition: BatteryCondition? = null,
     val androidHealthPercent: Int? = null,
-    val verdict: HealthVerdict? = null,
-    val doubt: HealthDoubt? = null,
+    /** Null without a design capacity. A verdict also waits for enough useful sessions, and a doubt does not. */
+    val finding: HealthFinding? = null,
 ) {
     /** True until the first reading or the first stored figure tells something. */
     val isWaiting: Boolean
@@ -47,34 +50,36 @@ data class BatteryHealth(
 
 fun batteryHealth(
     snapshot: BatterySnapshot?,
-    estimate: CapacityEstimate,
+    estimate: CapacityEstimate?,
+    trend: CapacityTrend,
+    usefulSessionCount: Int,
     designCapacityMah: Int?,
     missedChargeCount: Int,
 ): BatteryHealth {
     fun percentOfDesign(capacityMah: Int): Int? = designCapacityMah?.let { (capacityMah * 100f / it).roundToInt() }
 
-    val capacityMah = estimate.estimatedCapacityMah ?: snapshot?.gaugeCapacityMah()?.roundToInt()
+    val capacityMah = estimate?.capacityMah ?: snapshot?.gaugeCapacityMah()?.roundToInt()
     val percent = capacityMah?.let { percentOfDesign(it) }
     val doubt = percent?.let { healthDoubt(it, snapshot?.cycleCount) }
     val showsPercent = doubt != HealthDoubt.WEAR_NOT_TRACKED
-    val percentRange = estimate.likelyRangeMah?.let { range ->
+    val percentRange = estimate?.rangeMah?.let { range ->
         percentOfDesign(range.first)?.let { low -> percentOfDesign(range.last)?.let { high -> low..high } }
     }
 
     return BatteryHealth(
         capacityMah = capacityMah,
-        capacityRangeMah = estimate.likelyRangeMah,
+        capacityRangeMah = estimate?.rangeMah,
         percent = percent.takeIf { showsPercent },
         percentRange = percentRange.takeIf { showsPercent },
-        trend = estimate.trend,
-        usefulSessionCount = estimate.usefulSessionCount,
+        trend = trend,
+        usefulSessionCount = usefulSessionCount,
         missedChargeCount = missedChargeCount,
         counterState = snapshot?.stateOf(Signal.CHARGE_COUNTER),
         cycleCount = snapshot?.cycleCount,
         condition = snapshot?.condition,
         androidHealthPercent = snapshot?.androidHealthPercent,
-        verdict = if (doubt == null) percentRange?.let { healthVerdict(it) } else null,
-        doubt = doubt,
+        // A figure in doubt gets no verdict.
+        finding = doubt ?: percentRange?.let { healthVerdict(it) },
     )
 }
 

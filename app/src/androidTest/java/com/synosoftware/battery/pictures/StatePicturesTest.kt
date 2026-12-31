@@ -39,6 +39,7 @@ import com.synosoftware.battery.domain.SessionStatus
 import com.synosoftware.battery.domain.assess
 import com.synosoftware.battery.domain.batteryDecision
 import com.synosoftware.battery.domain.batteryHealth
+import com.synosoftware.battery.domain.capacityTrend
 import com.synosoftware.battery.domain.estimateCapacity
 import com.synosoftware.battery.i18n.Localized
 import com.synosoftware.battery.i18n.withLanguage
@@ -245,6 +246,8 @@ class StatePicturesTest {
             health = batteryHealth(
                 snapshot = snapshot,
                 estimate = estimateCapacity(points),
+                trend = capacityTrend(points),
+                usefulSessionCount = points.size,
                 designCapacityMah = designCapacityMah,
                 missedChargeCount = missed,
             ),

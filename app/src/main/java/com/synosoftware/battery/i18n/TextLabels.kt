@@ -20,7 +20,6 @@ import com.synosoftware.battery.domain.MIN_USEFUL_GAIN_PERCENT
 import com.synosoftware.battery.domain.MIN_USEFUL_MINUTES
 import com.synosoftware.battery.domain.SessionAssessment
 import com.synosoftware.battery.domain.SessionFlaw
-import com.synosoftware.battery.domain.SessionStatus
 import com.synosoftware.battery.domain.Signal
 import com.synosoftware.battery.domain.SignalState
 import com.synosoftware.battery.domain.StressLevel
@@ -52,10 +51,17 @@ fun healthVerdictText(verdict: HealthVerdict): UiText = when (verdict) {
     HealthVerdict.VERY_WORN -> TR(R.string.health_verdict_very_worn)
 }
 
+/** The health in one figure: the percent, or the capacity while there is no percent. Null without both. */
+fun healthFigureText(health: BatteryHealth): UiText? = when {
+    health.percent != null -> TR(R.string.health_approx_percent, health.percent)
+    health.capacityMah != null -> TR(R.string.value_mah, health.capacityMah)
+    else -> null
+}
+
 /** The one line that answers how the battery is, or says why the app cannot tell. */
 fun healthAnswerText(health: BatteryHealth): UiText = when {
-    health.doubt != null -> healthDoubtText(health.doubt)
-    health.verdict != null -> healthVerdictText(health.verdict)
+    health.finding is HealthDoubt -> healthDoubtText(health.finding)
+    health.finding is HealthVerdict -> healthVerdictText(health.finding)
     health.percent != null -> TR(R.string.health_first_estimate)
     health.capacityMah != null -> TR(R.string.health_capacity_title)
     else -> when (health.counterState) {
@@ -202,11 +208,11 @@ fun chargingSourceText(source: ChargingSource): UiText = when (source) {
 }
 
 /** Whether the health estimate uses the charge, and for one it does not use, what it lacked. */
-fun healthUseText(session: ChargeSessionMetrics, assessment: SessionAssessment, unit: TemperatureUnit): UiText = when {
-    session.status == SessionStatus.ACTIVE -> TR(R.string.charge_use_running, MIN_USEFUL_GAIN_PERCENT)
-    assessment is SessionAssessment.Useful -> TR(R.string.charge_use_used)
-    assessment is SessionAssessment.Weak -> TR(R.string.charge_use_not, flawText(assessment.flaw, unit))
-    else -> TR(R.string.charge_use_not, TR(R.string.charge_flaw_incomplete))
+fun healthUseText(assessment: SessionAssessment, unit: TemperatureUnit): UiText = when (assessment) {
+    SessionAssessment.Running -> TR(R.string.charge_use_running, MIN_USEFUL_GAIN_PERCENT)
+    is SessionAssessment.Useful -> TR(R.string.charge_use_used)
+    is SessionAssessment.Weak -> TR(R.string.charge_use_not, flawText(assessment.flaw, unit))
+    SessionAssessment.Incomplete -> TR(R.string.charge_use_not, TR(R.string.charge_flaw_incomplete))
 }
 
 private fun flawText(flaw: SessionFlaw, unit: TemperatureUnit): UiText {
@@ -214,7 +220,6 @@ private fun flawText(flaw: SessionFlaw, unit: TemperatureUnit): UiText {
         SessionFlaw.NO_COUNTER -> TR(R.string.charge_flaw_no_counter)
         SessionFlaw.SMALL_GAIN -> TR(R.string.charge_flaw_gain, MIN_USEFUL_GAIN_PERCENT)
         SessionFlaw.SHORT -> TR(R.string.charge_flaw_short, MIN_USEFUL_MINUTES)
-        SessionFlaw.FEW_READINGS -> TR(R.string.charge_flaw_readings)
         SessionFlaw.WIRELESS -> TR(R.string.charge_flaw_wireless)
         SessionFlaw.TOO_HOT -> TR(R.string.charge_flaw_hot, temperatureLimitText(TOO_HOT_C, unit))
         SessionFlaw.IMPLAUSIBLE -> TR(R.string.charge_flaw_implausible)

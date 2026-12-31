@@ -42,17 +42,17 @@ A session lasts while a charger is connected. It ends at the first reading on ba
 
 Useful session gate, the one rule for both the session list and the health estimate:
 
+- The charge has ended
 - Charge counter reported at the start and at the end, and it increased
 - Gain at least 30 percent
 - Duration at least 10 minutes
-- At least 2 samples
 - Not wireless
 - Max temperature below 45 C and average temperature below 43 C, when known
 - Measured capacity between 1,000 and 20,000 mAh, and between 40 and 120 percent of the design capacity when it is set
 
 Capacity is the median of the newest 5 useful sessions, and it needs 3. Older sessions count only for the trend, so the figure follows a battery that wears down. With fewer than 3 it is the charge counter divided by the level, read at a level of 50 percent or more. Health percent is the capacity divided by the design capacity.
 
-The trend compares the oldest useful sessions with the newest: a tenth of them at each end, and at least 5, or half of them when there are fewer than 10. It names the time between the middles of the two ends. Only like sessions count: an average temperature within 5 C and a middle level within 15 percent of the recent sessions. It needs 6 of them over 60 days or more. The trend is lower when the median fell 4 percent or more and both quartiles fell too, noisy when the middle half of either end spreads over more than 10 percent, and stable otherwise.
+The trend compares the oldest useful sessions with the newest: a tenth of them at each end, and at least 5, or half of them when there are fewer than 10. A lower trend names the time between the middles of the two ends, and a stable one the whole time from the first like session to the last. Only like sessions count: an average temperature within 5 C and a middle level within 15 percent of the recent sessions. It needs 6 of them over 60 days or more. The trend is lower when the median fell 4 percent or more and both quartiles fell too, noisy when the middle half of either end spreads over more than 10 percent, and stable otherwise.
 
 A health figure is in doubt, and gets no verdict, in these cases. The limits are provisional until the gauge test:
 

@@ -6,6 +6,7 @@ import com.synosoftware.battery.BuildConfig
 import com.synosoftware.battery.data.preferences.UserPreferences
 import com.synosoftware.battery.data.session.ChargeSessionRepository
 import com.synosoftware.battery.domain.assess
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -46,9 +47,14 @@ class DataExporter(
                     exportedAtMs = System.currentTimeMillis(),
                 )
             }
-            val document = checkNotNull(context.contentResolver.openOutputStream(destination)) {
-                "The document did not open for writing"
+            // The "t" empties the document first. Without it the end of a longer, older export can stay.
+            val opened = try {
+                context.contentResolver.openOutputStream(destination, "wt")
+            } catch (refused: RuntimeException) {
+                // A document provider may refuse the mode, and Android passes its exception on.
+                throw IOException("The document provider refused to open the document", refused)
             }
+            val document = checkNotNull(opened) { "The document did not open for writing" }
             document.use { it.write(text.toByteArray()) }
         }
     }

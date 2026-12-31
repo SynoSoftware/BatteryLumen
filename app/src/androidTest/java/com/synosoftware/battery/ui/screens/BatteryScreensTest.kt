@@ -59,7 +59,7 @@ class BatteryScreensTest {
     fun eachFlawOfAChargeHasItsOwnReason() {
         val session = sampleCharge()
         val reasons = SessionFlaw.entries.map { flaw ->
-            context.resolveText(healthUseText(session, SessionAssessment.Weak(flaw), TemperatureUnit.CELSIUS))
+            context.resolveText(healthUseText(SessionAssessment.Weak(flaw), TemperatureUnit.CELSIUS))
         }
         assertEquals(SessionFlaw.entries.size, reasons.distinct().size)
 

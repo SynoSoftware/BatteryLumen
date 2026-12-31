@@ -57,7 +57,7 @@ private enum class ChargeFilter {
 
     fun passes(charge: SessionRow): Boolean = when (this) {
         HOT -> (charge.session.maxTemperatureC ?: 0f) >= HOT_C
-        USED_FOR_HEALTH -> charge.session.status != SessionStatus.ACTIVE && charge.assessment is SessionAssessment.Useful
+        USED_FOR_HEALTH -> charge.assessment is SessionAssessment.Useful
     }
 }
 

@@ -7,6 +7,9 @@ sealed interface SessionAssessment {
 
     data class Weak(val flaw: SessionFlaw) : SessionAssessment
 
+    /** The charge has not ended, so its gain and its temperature can still change. */
+    data object Running : SessionAssessment
+
     /** One reading, which tells nothing about a charge. */
     data object Incomplete : SessionAssessment
 }
@@ -16,7 +19,6 @@ enum class SessionFlaw {
     NO_COUNTER,
     SMALL_GAIN,
     SHORT,
-    FEW_READINGS,
     WIRELESS,
     TOO_HOT,
     IMPLAUSIBLE,
@@ -31,7 +33,11 @@ const val MIN_USEFUL_MINUTES = 10
  * counted. An unknown temperature is no flaw.
  */
 fun assess(session: ChargeSessionMetrics, designCapacityMah: Int?): SessionAssessment {
-    if (session.status == SessionStatus.INCOMPLETE) return SessionAssessment.Incomplete
+    when (session.status) {
+        SessionStatus.ACTIVE -> return SessionAssessment.Running
+        SessionStatus.INCOMPLETE -> return SessionAssessment.Incomplete
+        SessionStatus.COMPLETED -> Unit
+    }
 
     val startUah = session.startChargeCounterUah
     val endUah = session.currentChargeCounterUah
@@ -42,7 +48,6 @@ fun assess(session: ChargeSessionMetrics, designCapacityMah: Int?): SessionAsses
     val flaw = when {
         session.gainPercent < MIN_USEFUL_GAIN_PERCENT -> SessionFlaw.SMALL_GAIN
         session.durationMinutes < MIN_USEFUL_MINUTES -> SessionFlaw.SHORT
-        session.sampleCount < MIN_USEFUL_SAMPLES -> SessionFlaw.FEW_READINGS
         session.chargingSource == ChargingSource.WIRELESS -> SessionFlaw.WIRELESS
         tooHot -> SessionFlaw.TOO_HOT
         else -> null
@@ -55,5 +60,4 @@ fun assess(session: ChargeSessionMetrics, designCapacityMah: Int?): SessionAsses
     return if (plausible) SessionAssessment.Useful(capacityMah) else SessionAssessment.Weak(SessionFlaw.IMPLAUSIBLE)
 }
 
-private const val MIN_USEFUL_SAMPLES = 2
 val PLAUSIBLE_CAPACITY_MAH = 1_000.0..20_000.0

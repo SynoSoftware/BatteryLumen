@@ -37,6 +37,7 @@ import com.synosoftware.battery.i18n.decisionActionText
 import com.synosoftware.battery.i18n.decisionReasonText
 import com.synosoftware.battery.i18n.durationText
 import com.synosoftware.battery.i18n.healthAnswerText
+import com.synosoftware.battery.i18n.healthFigureText
 import com.synosoftware.battery.i18n.rememberTimeTexts
 import com.synosoftware.battery.i18n.stressText
 import com.synosoftware.battery.i18n.temperatureText
@@ -317,11 +318,7 @@ private fun LatestChargeCard(
 
 @Composable
 private fun HealthCard(health: BatteryHealth, onOpen: () -> Unit) {
-    val figure = when {
-        health.percent != null -> T(R.string.health_approx_percent, health.percent)
-        health.capacityMah != null -> T(R.string.value_mah, health.capacityMah)
-        else -> null
-    }
+    val figure = healthFigureText(health)?.asString()
     AppCard(onClick = onOpen) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             SmallBattery(health.percent, MaterialTheme.colorScheme.heat(NORMAL_C), height = 64.dp)

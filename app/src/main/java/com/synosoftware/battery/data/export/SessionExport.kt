@@ -21,7 +21,7 @@ class ExportedSession(
 )
 
 /** The format of the export. Raise it when a column changes its name or its meaning. */
-const val EXPORT_SCHEMA_VERSION = 1
+const val EXPORT_SCHEMA_VERSION = 2
 
 private class Column(
     val name: String,
@@ -39,6 +39,7 @@ private val SESSION_COLUMNS = listOf(
     Column("status") { it.session.status },
     Column("quality") {
         when (it.assessment) {
+            SessionAssessment.Running -> "RUNNING"
             is SessionAssessment.Useful -> "USEFUL"
             is SessionAssessment.Weak -> "WEAK"
             SessionAssessment.Incomplete -> "INCOMPLETE"

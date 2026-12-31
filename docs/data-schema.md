@@ -21,7 +21,12 @@ Stored columns:
 
 `charge_samples` keeps the readings of each session for 90 days: `sessionId`, `timeMs`, `levelPercent`, `chargeCounterUah`, `temperatureC`, `currentUa`, `voltageMv`. It holds at most one reading per 30 seconds, and always the first reading at each new level.
 
-The export's column names are the list `SESSION_COLUMNS` in `SessionExport.kt`. `EXPORT_SCHEMA_VERSION` rises when a column changes its name or its meaning.
+The export's column names are the list `SESSION_COLUMNS` in `SessionExport.kt`. `EXPORT_SCHEMA_VERSION` rises when a column changes its name or its meaning. Version 2 changed two columns:
+
+- `quality` is `RUNNING` while the charge runs. Before, a running charge was judged like an ended one.
+- `average_temperature_c` is the average over time. Before, it was the average of the readings, and charges recorded then keep that figure.
+
+The session temperatures take only plausible readings. `charge_samples` keeps each reading as the phone gave it.
 
 Domain code derives stress, usefulness and health display values on read.
 

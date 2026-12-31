@@ -203,7 +203,7 @@ class BatteryViewModel(
     fun export(format: ExportFormat, destination: Uri) {
         viewModelScope.launch {
             val saved = try {
-                exporter.write(format, destination, userPreferences.value)
+                exporter.write(format, destination, settingsRepository.preferences.first())
                 true
             } catch (failure: IOException) {
                 false

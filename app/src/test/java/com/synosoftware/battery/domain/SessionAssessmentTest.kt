@@ -38,11 +38,17 @@ class SessionAssessmentTest {
     }
 
     @Test
+    fun aRunningChargeIsNotJudgedYet() {
+        val session = useful.copy(status = SessionStatus.ACTIVE)
+
+        assertEquals(SessionAssessment.Running, assess(session, designCapacityMah = null))
+    }
+
+    @Test
     fun eachWeakSessionNamesItsFlaw() {
         assertEquals(SessionFlaw.NO_COUNTER, flawOf(useful.copy(startChargeCounterUah = null)))
         assertEquals(SessionFlaw.SMALL_GAIN, flawOf(useful.copy(currentLevelPercent = 52)))
         assertEquals(SessionFlaw.SHORT, flawOf(useful.copy(lastSeenAtMs = 9 * 60_000L)))
-        assertEquals(SessionFlaw.FEW_READINGS, flawOf(useful.copy(sampleCount = 1)))
         assertEquals(SessionFlaw.WIRELESS, flawOf(useful.copy(chargingSource = ChargingSource.WIRELESS)))
         assertEquals(SessionFlaw.TOO_HOT, flawOf(useful.copy(maxTemperatureC = 45f)))
         assertEquals(SessionFlaw.IMPLAUSIBLE, flawOf(useful.copy(currentChargeCounterUah = 1_200_000)))

@@ -11,24 +11,15 @@ data class CapacityPoint(
     val middleLevelPercent: Int,
 )
 
+/** The gauge capacity that several useful sessions agree on, and the range of their middle half. */
 data class CapacityEstimate(
-    val estimatedCapacityMah: Int? = null,
-    val likelyRangeMah: IntRange? = null,
-    val usefulSessionCount: Int = 0,
-    val trend: CapacityTrend = CapacityTrend.MoreSessionsNeeded,
+    val capacityMah: Int,
+    val rangeMah: IntRange,
 )
 
-fun isCurrentReliable(snapshot: BatterySnapshot): Boolean {
-    return snapshot.currentUa != 0 &&
-        snapshot.stateOf(Signal.CURRENT) == SignalState.REPORTED &&
-        snapshot.chargeCounterUah != null &&
-        snapshot.levelPercent > 0
-}
-
-/** One point per finished useful session, oldest first. */
+/** One point per useful session, oldest first. */
 fun buildCapacityPoints(sessions: List<ChargeSessionMetrics>, designCapacityMah: Int?): List<CapacityPoint> {
     return sessions
-        .filter { it.status == SessionStatus.COMPLETED }
         .mapNotNull { session ->
             (assess(session, designCapacityMah) as? SessionAssessment.Useful)?.let { useful ->
                 CapacityPoint(
@@ -44,19 +35,16 @@ fun buildCapacityPoints(sessions: List<ChargeSessionMetrics>, designCapacityMah:
 
 /**
  * The capacity comes from the newest sessions only. Over the whole history a battery that wears
- * down would keep its old figure for months. [points] must be oldest first.
+ * down would keep its old figure for months. [points] must be oldest first. Null while there are
+ * fewer than [MIN_USEFUL_CAPACITY_SESSION_COUNT].
  */
-fun estimateCapacity(points: List<CapacityPoint>): CapacityEstimate {
-    if (points.size < MIN_USEFUL_CAPACITY_SESSION_COUNT) {
-        return CapacityEstimate(usefulSessionCount = points.size)
-    }
+fun estimateCapacity(points: List<CapacityPoint>): CapacityEstimate? {
+    if (points.size < MIN_USEFUL_CAPACITY_SESSION_COUNT) return null
 
     val newest = points.takeLast(NEWEST_CAPACITY_SESSION_COUNT).map { it.estimatedFullCapacityMah }
     return CapacityEstimate(
-        estimatedCapacityMah = newest.quantile(0.5).roundToInt(),
-        likelyRangeMah = newest.quantile(0.25).roundToInt()..newest.quantile(0.75).roundToInt(),
-        usefulSessionCount = points.size,
-        trend = capacityTrend(points),
+        capacityMah = newest.quantile(0.5).roundToInt(),
+        rangeMah = newest.quantile(0.25).roundToInt()..newest.quantile(0.75).roundToInt(),
     )
 }
 
