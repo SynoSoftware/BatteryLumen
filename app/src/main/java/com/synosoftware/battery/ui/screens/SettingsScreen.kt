@@ -31,6 +31,7 @@ import com.synosoftware.battery.i18n.asString
 import com.synosoftware.battery.i18n.batteryUseText
 import com.synosoftware.battery.i18n.themeText
 import com.synosoftware.battery.ui.components.AllowAlarmButton
+import com.synosoftware.battery.ui.components.AllowHeatWarningsButton
 import com.synosoftware.battery.ui.components.AppButton
 import com.synosoftware.battery.ui.components.AppCard
 import com.synosoftware.battery.ui.components.CardTitle
@@ -73,6 +74,7 @@ fun SettingsScreen(
                 SettingsCard.ALARM -> CardFrame(T(R.string.settings_alarm_title)) {
                     AlarmSettings(
                         showsAlarm = state.access.showsAlarm,
+                        showsHeatWarnings = state.access.showsHeatWarnings,
                         warnsAboutHeat = preferences.warnsAboutHeat,
                         unit = preferences.temperatureUnit,
                         onAccessChanged = onAccessChanged,
@@ -125,6 +127,7 @@ fun SettingsScreen(
 @Composable
 private fun AlarmSettings(
     showsAlarm: Boolean,
+    showsHeatWarnings: Boolean,
     warnsAboutHeat: Boolean,
     unit: TemperatureUnit,
     onAccessChanged: () -> Unit,
@@ -149,9 +152,15 @@ private fun AlarmSettings(
         checked = warnsAboutHeat,
         onCheckedChange = onWarnsAboutHeatChanged,
         // Without notifications no warning can come.
-        enabled = showsAlarm,
+        enabled = showsHeatWarnings,
     )
-    WarningScale(unit, isOn = warnsAboutHeat && showsAlarm, Modifier.padding(horizontal = 16.dp))
+    // With the alarm blocked too, the line at the top already asks for the notifications.
+    if (showsAlarm && !showsHeatWarnings) {
+        StatusLine(T(R.string.heat_warnings_blocked), StatusTone.CAUTION) {
+            AllowHeatWarningsButton(onAnswered = onAccessChanged)
+        }
+    }
+    WarningScale(unit, isOn = warnsAboutHeat && showsHeatWarnings, Modifier.padding(horizontal = 16.dp))
     QuietLine(T(R.string.settings_heat_near_full))
 }
 

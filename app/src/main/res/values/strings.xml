@@ -20,6 +20,7 @@
     <string name="action_alarm_higher">Alarm %1$s%% higher</string>
     <string name="action_alarm_lower">Alarm %1$s%% lower</string>
     <string name="action_allow_alarm">Allow notifications, so the alarm can ring</string>
+    <string name="action_allow_heat_warnings">Allow notifications, so the heat warnings can come</string>
     <string name="action_back">Back</string>
     <string name="action_open_alarm_sound">Open Android\'s sound page for the alarm</string>
     <string name="action_set">Set</string>
@@ -374,6 +375,7 @@
     <string name="graph_one_charge">One charge</string>
     <string name="graph_one_charge_mah">One charge, in mAh</string>
     <string name="graph_worn">Worn</string>
+    <string name="heat_warnings_blocked">Blocked by Android</string>
     <string name="heat_warning_hot_title">Battery is hot: %1$s</string>
     <string name="heat_warning_near_full_title">Battery is warm and near full for long</string>
     <string name="heat_warning_very_hot_title">Battery is very hot: %1$s</string>

@@ -20,6 +20,7 @@
     <string name="action_alarm_higher">Alarme %1$s%% acima</string>
     <string name="action_alarm_lower">Alarme %1$s%% abaixo</string>
     <string name="action_allow_alarm">Permitir notificações para o alarme tocar</string>
+    <string name="action_allow_heat_warnings">Permitir notificações para receber os avisos de calor</string>
     <string name="action_back">Voltar</string>
     <string name="action_open_alarm_sound">Abrir a página do Android para o som do alarme</string>
     <string name="action_set">Definir</string>
@@ -378,6 +379,7 @@
     <string name="graph_one_charge">Uma carga</string>
     <string name="graph_one_charge_mah">Uma carga, em mAh</string>
     <string name="graph_worn">Gasta</string>
+    <string name="heat_warnings_blocked">Bloqueados no Android</string>
     <string name="heat_warning_hot_title">Bateria quente: %1$s</string>
     <string name="heat_warning_near_full_title">Bateria morna e quase cheia há muito tempo</string>
     <string name="heat_warning_very_hot_title">Bateria muito quente: %1$s</string>

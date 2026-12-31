@@ -3,7 +3,9 @@ package com.synosoftware.battery.data.notification
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.synosoftware.battery.R
@@ -17,7 +19,7 @@ import com.synosoftware.battery.i18n.withLanguage
 
 /** Android keeps a sound, and an on or off switch, for each channel. */
 const val ALARM_CHANNEL = "charging_target"
-private const val HEAT_CHANNEL = "heat_warnings"
+const val HEAT_CHANNEL = "heat_warnings"
 
 /** True when Android shows what the app sends to [channel]. A channel that does not exist yet is on. */
 fun Context.showsNotifications(channel: String): Boolean {
@@ -94,10 +96,22 @@ class ChargingNotificationManager(
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(openApp())
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(context).notify(id, notification)
         return true
+    }
+
+    /** Opens the app as its icon does. An app that is open comes to the front as it stands. */
+    private fun openApp(): PendingIntent? {
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
+        return PendingIntent.getActivity(
+            context,
+            0,
+            intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private companion object {

@@ -20,6 +20,7 @@
     <string name="action_alarm_higher">Alarm %1$s%% höher</string>
     <string name="action_alarm_lower">Alarm %1$s%% niedriger</string>
     <string name="action_allow_alarm">Benachrichtigungen erlauben, damit der Alarm klingelt</string>
+    <string name="action_allow_heat_warnings">Benachrichtigungen erlauben, damit die Hitzewarnungen kommen</string>
     <string name="action_back">Zurück</string>
     <string name="action_open_alarm_sound">Android-Seite für den Alarmton öffnen</string>
     <string name="action_set">Festlegen</string>
@@ -374,6 +375,7 @@
     <string name="graph_one_charge">Ein Ladevorgang</string>
     <string name="graph_one_charge_mah">Ein Ladevorgang, in mAh</string>
     <string name="graph_worn">Alt</string>
+    <string name="heat_warnings_blocked">Von Android blockiert</string>
     <string name="heat_warning_hot_title">Akku ist heiß: %1$s</string>
     <string name="heat_warning_near_full_title">Akku ist lange warm und fast voll</string>
     <string name="heat_warning_very_hot_title">Akku ist sehr heiß: %1$s</string>

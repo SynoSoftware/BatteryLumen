@@ -267,7 +267,8 @@ class StatePicturesTest {
             "4-unrestricted" to state.copy(access = AppAccess(batteryUse = BatteryUse.UNRESTRICTED)),
             "5-off" to state.copy(preferences = UserPreferences(recordsInBackground = false)),
             "6-heat-warnings" to state.copy(preferences = state.preferences.copy(warnsAboutHeat = true)),
-            "7-notifications-off" to state.copy(access = AppAccess(showsAlarm = false)),
+            "7-notifications-off" to state.copy(access = AppAccess(showsAlarm = false, showsHeatWarnings = false)),
+            "8-heat-warnings-off" to state.copy(access = AppAccess(showsHeatWarnings = false)),
         )
     }
 
